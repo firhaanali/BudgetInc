@@ -20,19 +20,21 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (!process.env.APP_PASSCODE || !process.env.SESSION_SECRET) {
     return { message: "APP_PASSCODE dan SESSION_SECRET belum diatur di environment" };
   }
-  const [lock] = await sql<{ locked_until: Date | null }[]>`select locked_until from settings where id = 1`;
-  if (lock?.locked_until && lock.locked_until > new Date()) {
+  // Reserve the attempt atomically before checking the passcode, so parallel requests cannot bypass the lock.
+  // From the 5th attempt on, lock for 1, 2, 4… minutes (max 24 hours).
+  const [attempt] = await sql`
+    update settings
+    set failed_logins = failed_logins + 1,
+        locked_until = case when failed_logins + 1 >= 5
+          then now() + least(power(2, least(failed_logins + 1 - 5, 11)), 1440) * interval '1 minute'
+          else null end
+    where id = 1 and (locked_until is null or locked_until <= now())
+    returning id`;
+  if (!attempt) {
+    const [lock] = await sql<{ locked_until: Date }[]>`select locked_until from settings where id = 1`;
     return { message: `Terlalu banyak percobaan. Coba lagi setelah ${lock.locked_until.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta" })}` };
   }
   if (!safeEqual(str(form, "passcode"), process.env.APP_PASSCODE)) {
-    // After 5 failures, lock for 1, 2, 4… minutes (max 24 hours).
-    await sql`
-      update settings
-      set failed_logins = failed_logins + 1,
-          locked_until = case when failed_logins + 1 >= 5
-            then now() + least(power(2, failed_logins + 1 - 5), 1440) * interval '1 minute'
-            else locked_until end
-      where id = 1`;
     return { message: "Passcode salah" };
   }
   await sql`update settings set failed_logins = 0, locked_until = null where id = 1`;
