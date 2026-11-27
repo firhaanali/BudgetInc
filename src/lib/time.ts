@@ -41,7 +41,8 @@ export function periodOf(at: Date): Period {
 
 export function shiftPeriod(p: Period, n: number): Period {
   let cur = p;
-  for (let i = 0; i < Math.abs(n); i++) {
+  const steps = Math.min(Math.abs(n), 240);
+  for (let i = 0; i < steps; i++) {
     cur = n > 0 ? periodOf(cur.end) : periodOf(new Date(cur.start.getTime() - 1));
   }
   return cur;

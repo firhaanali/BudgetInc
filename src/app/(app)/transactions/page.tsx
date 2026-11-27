@@ -17,7 +17,8 @@ export default function TransactionsPage({ searchParams }: PageProps<"/transacti
 
 async function TransactionList({ searchParams }: { searchParams: PageProps<"/transactions">["searchParams"] }) {
   await connection();
-  const offset = Math.min(0, Number((await searchParams).p) || 0);
+  const raw = Math.trunc(Number((await searchParams).p));
+  const offset = Number.isFinite(raw) ? Math.max(-120, Math.min(0, raw)) : 0;
   await syncScheduled();
   const period = shiftPeriod(periodOf(new Date()), offset);
   const txs = await getTransactions(period);

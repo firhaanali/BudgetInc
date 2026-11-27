@@ -27,7 +27,8 @@ export async function ingest(input: string, source: "ai" | "email", now = new Da
     if (seen) return { created: [], skipped: [], duplicate: true };
   }
 
-  const parsed = await parseWithAI(text, now);
+  // A bank notification describes one transaction; cap it so a crafted email cannot flood the ledger.
+  const parsed = (await parseWithAI(text, now)).slice(0, source === "email" ? 2 : 10);
   const result: IngestResult = { created: [], skipped: [] };
 
   for (const [i, p] of parsed.entries()) {
