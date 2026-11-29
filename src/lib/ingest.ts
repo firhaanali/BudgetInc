@@ -4,6 +4,7 @@ import { sql } from "./db";
 import { cleanEmail, parseWithAI } from "./ai";
 import { syncScheduled } from "./schedule";
 import { getAccounts, resolveAccount } from "./accounts";
+import { getMerchantRule } from "./merchants";
 
 export type IngestResult = {
   created: {
@@ -59,14 +60,19 @@ export async function ingest(input: string, source: "ai" | "email", now = new Da
     }
     // Only the user's own notes may create accounts; a bank email can only match existing ones.
     const opts = { create: source === "ai" };
-    const account = (await resolveAccount(p.account, accounts, opts)) ?? (source === "email" ? "Payroll" : null);
+    // A merchant the user corrected before keeps the category and account they chose.
+    const rule = p.type === "expense" ? await getMerchantRule(p.merchant) : null;
+    const category = rule?.category ?? p.category;
+    const account = (await resolveAccount(p.account, accounts, opts)) ?? rule?.account ?? (source === "email" ? "Payroll" : null);
     const toAccount = p.type === "transfer" ? await resolveAccount(p.to_account, accounts, opts) : null;
     // Quick notes like "makan 25rb" are saved right away and flagged so the place and account can be filled in later.
+    // A friend paying is already fully described by who paid; no place needed.
+    const owedToFriend = /^utang\b/i.test(account ?? "");
     const needsReview =
-      !account || (p.type === "transfer" ? !toAccount : p.type === "expense" && !p.merchant);
+      !account || (p.type === "transfer" ? !toAccount : p.type === "expense" && !p.merchant && !owedToFriend);
     const [row] = await sql<IngestResult["created"]>`
       insert into transactions (type, amount, category, merchant, note, account, to_account, needs_review, source, occurred_at, dedupe_key)
-      values (${p.type}, ${p.amount}, ${p.category}, ${p.type === "transfer" ? null : p.merchant}, ${p.note}, ${account}, ${toAccount}, ${needsReview},
+      values (${p.type}, ${p.amount}, ${category}, ${p.type === "transfer" ? null : p.merchant}, ${p.note}, ${account}, ${toAccount}, ${needsReview},
               ${source}, ${at}, ${emailKey ? `${emailKey}:${i}` : null})
       on conflict (dedupe_key) do nothing
       returning id, type, amount, category, note, needs_review, account, occurred_at`;

@@ -27,6 +27,7 @@ async function Content() {
         <li>Tagihan PayLater, 3 hari dan 1 hari sebelum jatuh tempo</li>
         <li>Batas pengeluaran, saat mencapai 80% dan 100%</li>
         <li>Catatan yang perlu dilengkapi, sekali sehari</li>
+        <li>Cek saldo, setiap Minggu</li>
       </ul>
     </div>
   );

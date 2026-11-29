@@ -79,6 +79,14 @@ async function Dashboard() {
             <p className="text-[11px] text-muted">tempo {formatDate(b.due)}</p>
           </Link>
         ))}
+        {d.accounts
+          .filter((a) => (a.kind === "owe" || a.kind === "owed") && a.balance)
+          .map((a) => (
+            <Link key={a.name} href="/rencana" className="w-36 shrink-0 rounded-2xl border border-line bg-surface px-3 py-3">
+              <p className="truncate text-xs text-muted">{a.kind === "owe" ? a.name : `${a.name.replace(/^piutang\s+/i, "")} berutang`}</p>
+              <Money value={Math.abs(a.balance!)} className={`mt-1 block text-sm ${a.kind === "owe" ? "text-expense" : "text-income"}`} />
+            </Link>
+          ))}
         {setBalances.length === 0 && (
           <Link href="/atur/rekening" className="flex h-[60px] shrink-0 items-center rounded-2xl border border-dashed border-line px-4 text-sm text-accent">
             Isi saldo rekening

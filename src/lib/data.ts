@@ -22,9 +22,9 @@ export type Tx = {
 };
 
 export async function getSettings() {
-  const [s] = await sql<{ salary_amount: number; salary_since: Date | null }[]>`
-    select salary_amount, salary_since from settings where id = 1`;
-  return s ?? { salary_amount: 0, salary_since: null };
+  const [s] = await sql<{ salary_amount: number; salary_since: Date | null; reconciled_at: Date | null }[]>`
+    select salary_amount, salary_since, reconciled_at from settings where id = 1`;
+  return s ?? { salary_amount: 0, salary_since: null, reconciled_at: null };
 }
 
 export async function getTransactions(p: Period): Promise<Tx[]> {

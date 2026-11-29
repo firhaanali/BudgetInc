@@ -1,5 +1,5 @@
 import "server-only";
-import { getDashboard, getNeedsReview } from "./data";
+import { getDashboard, getNeedsReview, getSettings } from "./data";
 import { getRecurring, occurrences } from "./schedule";
 import { getBudgetStatus } from "./budgets";
 import { notifyOnce } from "./push";
@@ -71,6 +71,18 @@ export async function sendDailyReminders(now = new Date()) {
       body: `${formatRp(b.amount)}, jatuh tempo ${formatDate(b.due)}`,
       url: "/",
     });
+  }
+
+  // Weekly nudge (Sunday) to compare balances with the bank, unless done in the last few days.
+  if (wibParts(now).weekday === 0) {
+    const settings = await getSettings();
+    if (!settings.reconciled_at || wibDay(now) - wibDay(settings.reconciled_at) >= 5) {
+      await notifyOnce(`reconcile:${today}`, {
+        title: "Cek saldo minggu ini",
+        body: "Cocokkan saldo app dengan bank supaya tetap akurat",
+        url: "/atur/cek-saldo",
+      });
+    }
   }
 
   const review = await getNeedsReview();

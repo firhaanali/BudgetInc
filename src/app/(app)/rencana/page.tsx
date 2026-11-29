@@ -5,6 +5,7 @@ import { getWishlist, type Verdict } from "@/lib/wishlist";
 import { formatDate, formatMonth, formatRp } from "@/lib/format";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
 import { WishForm } from "@/components/wish-form";
+import { Debts } from "@/components/debts";
 import { Icon } from "@/components/icons";
 import { deleteWish, markWishBought } from "@/app/actions";
 
@@ -73,6 +74,10 @@ async function Content() {
           </p>
         </div>
       </details>
+
+      <Section title="Utang & piutang">
+        <Debts debts={w.debts} cash={w.cashAccounts} />
+      </Section>
 
       <Section title="Wishlist">
         <div className="card py-0">

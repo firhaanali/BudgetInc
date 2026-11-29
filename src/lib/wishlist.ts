@@ -60,6 +60,10 @@ export async function getWishlist(now = new Date()) {
     },
     money,
     accounts: known.map((a) => ({ name: a.name, balance: a.balance! })),
+    debts: d.accounts.flatMap((a) =>
+      (a.kind === "owe" || a.kind === "owed") && a.balance ? [{ name: a.name, kind: a.kind, amount: Math.abs(a.balance) }] : [],
+    ),
+    cashAccounts: d.accounts.filter((a) => a.kind === "cash").map((a) => a.name),
     bills: d.bills,
     items: list,
   };

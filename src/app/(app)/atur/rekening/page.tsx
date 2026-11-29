@@ -20,7 +20,12 @@ async function Content() {
   const balances = await getAccountBalances();
   return (
     <div className="space-y-3">
-      <AccountsEditor accounts={balances.map(({ name, balance, kind, due_day }) => ({ name, balance, kind, due_day }))} />
+      <AccountsEditor
+        accounts={balances.flatMap(({ name, balance, kind, due_day }) =>
+          // Friend debts are managed under Rencana, not as bank accounts.
+          kind === "cash" || kind === "credit" ? [{ name, balance, kind, due_day }] : [],
+        )}
+      />
       <p className="px-1 text-xs text-muted">Isi saldo sekali, selanjutnya bergerak otomatis dari transaksi</p>
     </div>
   );

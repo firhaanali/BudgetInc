@@ -12,6 +12,7 @@ import { EXPENSE_CATEGORIES, normalizeCategory, type TxType } from "@/lib/catego
 import { sendToAll } from "@/lib/push";
 import { checkBudgetAlerts } from "@/lib/reminders";
 import { getBudgetStatus } from "@/lib/budgets";
+import { learnMerchant } from "@/lib/merchants";
 import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
@@ -91,6 +92,8 @@ export async function saveTransaction(_: FormState, form: FormData): Promise<For
   } else {
     await sql`insert into transactions ${sql({ ...values, source: "manual" })}`;
   }
+  // What the user picks for a place is reused for later entries from it, and completes others still waiting.
+  if (type === "expense" && values.merchant) await learnMerchant(values.merchant, values.category, account);
   after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
   revalidatePath("/", "layout");
   redirect("/transactions");
@@ -292,4 +295,92 @@ export async function scanReceipt(image: string, note: string): Promise<FormStat
     console.error("scanReceipt failed", err);
     return { message: "AI sedang tidak bisa dihubungi. Coba lagi" };
   }
+}
+
+const personName = (v: string) => v.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().replace(/\s+/g, " ").slice(0, 20);
+
+/** Records money between the user and a friend: a friend paying for the user, or the user paying/lending for a friend. */
+export async function addDebt(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const owe = str(form, "direction") !== "owed";
+  const person = personName(str(form, "person"));
+  const amount = rupiah(str(form, "amount"));
+  if (!person || !amount) return { message: "Nama teman dan nominal wajib diisi" };
+  const accounts = await getAccounts();
+  const debtAccount = await resolveAccount(`${owe ? "Utang" : "Piutang"} ${person}`, accounts);
+  if (!debtAccount) return { message: "Rekening sudah 20, hapus yang tidak terpakai dulu" };
+  const note = str(form, "note").slice(0, 80) || null;
+
+  if (owe) {
+    // The friend paid: it is spending now, and cash leaves only when the user pays them back.
+    await sql`insert into transactions ${sql({
+      type: "expense", amount, category: normalizeCategory("expense", str(form, "category")), note, merchant: null,
+      account: debtAccount, to_account: null, needs_review: false, source: "manual", occurred_at: new Date(),
+    })}`;
+  } else {
+    const from = await resolveAccount(str(form, "account"), accounts, { create: false });
+    if (!from) return { message: "Pilih rekening yang dipakai" };
+    await sql`insert into transactions ${sql({
+      type: "transfer", amount, category: "Pindah Dana", note: note ?? `Dipinjam ${person}`, merchant: null,
+      account: from, to_account: debtAccount, needs_review: false, source: "manual", occurred_at: new Date(),
+    })}`;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: owe ? `Utang ke ${person} dicatat` : `${person} berutang, dicatat` };
+}
+
+/** Settles the whole outstanding amount with a friend through one of the user's accounts. */
+export async function settleDebt(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const name = str(form, "name");
+  const balances = await getAccountBalances();
+  const debt = balances.find((a) => a.name === name && (a.kind === "owe" || a.kind === "owed"));
+  const cash = balances.find((a) => a.name === str(form, "account") && a.kind === "cash");
+  if (!debt || !cash) return { message: "Pilih rekening yang dipakai" };
+  const amount = Math.abs(debt.balance ?? 0);
+  if (!amount) return { message: "Sudah lunas" };
+  const owe = debt.kind === "owe";
+  await sql`insert into transactions ${sql({
+    type: "transfer", amount, category: "Pindah Dana", note: owe ? `Bayar ${name.toLowerCase()}` : `Pelunasan ${name.toLowerCase()}`,
+    merchant: null, account: owe ? cash.name : debt.name, to_account: owe ? debt.name : cash.name,
+    needs_review: false, source: "manual", occurred_at: new Date(),
+  })}`;
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Lunas" };
+}
+
+/**
+ * Compares the real balance of each account with the app and records the difference, so money that left
+ * without being written down shows up in the analysis instead of silently skewing the balance.
+ */
+export async function reconcileBalances(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const balances = await getAccountBalances();
+  const rows: Record<string, unknown>[] = [];
+  const changes: string[] = [];
+  for (const a of balances) {
+    if (a.kind !== "cash" || a.balance === null) continue;
+    const raw = str(form, `real:${a.name}`);
+    if (!/\d/.test(raw)) continue;
+    const real = rupiah(raw);
+    const diff = real - a.balance;
+    if (diff === 0) continue;
+    rows.push({
+      type: diff < 0 ? "expense" : "income",
+      amount: Math.abs(diff),
+      category: diff < 0 ? "Lainnya" : "Pemasukan Lain",
+      note: diff < 0 ? "Selisih saldo, tidak tercatat" : "Selisih saldo",
+      merchant: null,
+      account: a.name,
+      to_account: null,
+      needs_review: false,
+      source: "manual",
+      occurred_at: new Date(),
+    });
+    changes.push(`${a.name} ${diff < 0 ? "−" : "+"}Rp${Math.abs(diff).toLocaleString("id-ID")}`);
+  }
+  if (rows.length) await sql`insert into transactions ${sql(rows)}`;
+  await sql`update settings set reconciled_at = now() where id = 1`;
+  revalidatePath("/", "layout");
+  return { ok: true, message: changes.length ? `Disesuaikan: ${changes.join(", ")}` : "Semua saldo sudah cocok" };
 }

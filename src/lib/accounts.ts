@@ -21,7 +21,12 @@ export async function resolveAccount(name: unknown, known: string[], { create = 
   const match = known.find((k) => k.toLowerCase() === clean.toLowerCase());
   if (match) return match;
   if (!create || known.length >= MAX_ACCOUNTS) return null;
-  await sql`insert into accounts (name) values (${clean}) on conflict do nothing`;
+  // "Utang Budi" / "Piutang Budi" track money owed between the user and a friend; they count every entry.
+  const kind = /^utang\b/i.test(clean) ? "owe" : /^piutang\b/i.test(clean) ? "owed" : "cash";
+  await sql`
+    insert into accounts (name, kind, opening_balance, balance_at)
+    values (${clean}, ${kind}, 0, ${kind === "cash" ? null : new Date(0)})
+    on conflict do nothing`;
   known.push(clean);
   return clean;
 }
@@ -29,7 +34,7 @@ export async function resolveAccount(name: unknown, known: string[], { create = 
 export type AccountBalance = {
   name: string;
   balance: number | null;
-  kind: "cash" | "credit";
+  kind: "cash" | "credit" | "owe" | "owed";
   due_day: number | null;
   balance_at: Date | null;
   opening_balance: number;
