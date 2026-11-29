@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDashboard, getNeedsReview } from "@/lib/data";
+import { getAccountBalances } from "@/lib/accounts";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { QuickAdd } from "@/components/quick-add";
@@ -16,7 +17,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 
 async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   await connection();
-  const [d, review, sp] = await Promise.all([getDashboard(), getNeedsReview(), searchParams]);
+  const [d, review, balances, sp] = await Promise.all([getDashboard(), getNeedsReview(), getAccountBalances(), searchParams]);
+  const setBalances = balances.filter((b) => b.balance !== null);
+  const totalBalance = setBalances.reduce((s, b) => s + b.balance!, 0);
 
   const day = Math.min(Math.ceil(d.elapsedDays), Math.round(d.totalDays));
   const used = d.income > 0 ? Math.min(1, (d.expense + d.invested) / d.income) : 0;
@@ -76,6 +79,28 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
           <div className="card divide-y divide-line py-0">{review.map((t) => <TxRow key={t.id} tx={t} showDay />)}</div>
         </Section>
       )}
+
+      <Section
+        title="Rekening"
+        action={<Link href="/otomatis#rekening" className="text-sm text-accent">{setBalances.length ? "Atur" : "Atur saldo"}</Link>}
+      >
+        {setBalances.length === 0 ? (
+          <p className="text-sm text-muted">Isi saldo tiap rekening sekali, selanjutnya bergerak otomatis</p>
+        ) : (
+          <div className="card divide-y divide-line py-0">
+            {setBalances.map((b) => (
+              <div key={b.name} className="flex h-12 items-center justify-between text-sm">
+                <span>{b.name}</span>
+                <Money value={b.balance!} />
+              </div>
+            ))}
+            <div className="flex h-12 items-center justify-between text-sm font-medium">
+              <span>Total</span>
+              <Money value={totalBalance} />
+            </div>
+          </div>
+        )}
+      </Section>
 
       <Section title="Perkiraan">
         <div className="card divide-y divide-line py-0">

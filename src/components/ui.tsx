@@ -56,9 +56,9 @@ export function PageTitle({ children, sub, action }: { children: React.ReactNode
   );
 }
 
-export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ title, action, children, id }: { title: string; action?: React.ReactNode; children: React.ReactNode; id?: string }) {
   return (
-    <section>
+    <section id={id} className="scroll-mt-6">
       <div className="mb-2 flex items-baseline justify-between">
         <h2 className="text-sm font-medium text-muted">{title}</h2>
         {action}

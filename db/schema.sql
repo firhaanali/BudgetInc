@@ -55,3 +55,5 @@ insert into accounts (name) values ('Payroll'), ('OCTO Pay'), ('Cash'), ('BCA'),
 alter table transactions add column if not exists to_account text;
 alter table transactions drop constraint if exists transactions_type_check;
 alter table transactions add constraint transactions_type_check check (type in ('expense', 'income', 'transfer'));
+alter table accounts add column if not exists opening_balance bigint not null default 0;
+alter table accounts add column if not exists balance_at timestamptz;

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { getRecurringOverview, getSettings } from "@/lib/data";
 import { loadHolidays } from "@/lib/holidays";
-import { getAccounts } from "@/lib/accounts";
+import { getAccountBalances } from "@/lib/accounts";
 import { formatDate, formatMonth } from "@/lib/format";
 import { monthKey, periodOf, wibParts } from "@/lib/time";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
@@ -24,7 +24,8 @@ export default function OtomatisPage() {
 async function Content() {
   await connection();
   const now = new Date();
-  const [items, settings, h, accounts] = await Promise.all([getRecurringOverview(now), getSettings(), headers(), getAccounts(), loadHolidays()]);
+  const [items, settings, h, balances] = await Promise.all([getRecurringOverview(now), getSettings(), headers(), getAccountBalances(), loadHolidays()]);
+  const accounts = balances.map((b) => b.name);
   const { year, month } = wibParts(now);
   const nextPay = periodOf(now).end;
   const afterPay = periodOf(nextPay).end;
@@ -76,8 +77,8 @@ async function Content() {
         </div>
       </Section>
 
-      <Section title="Rekening">
-        <AccountsEditor accounts={accounts} />
+      <Section title="Rekening" id="rekening">
+        <AccountsEditor accounts={balances} />
       </Section>
 
       <Section title="Catat otomatis dari email bank">

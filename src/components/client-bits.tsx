@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addAccount, deleteAccount, deleteRecurring, saveSettings } from "@/app/actions";
+import { addAccount, deleteAccount, deleteRecurring, saveSettings, setAccountBalance } from "@/app/actions";
 
 export function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -49,34 +49,50 @@ export function SalaryForm({ salary }: { salary: number }) {
   );
 }
 
-export function AccountsEditor({ accounts }: { accounts: string[] }) {
+export function AccountsEditor({ accounts }: { accounts: { name: string; balance: number | null }[] }) {
   const [state, action, pending] = useActionState(addAccount, undefined);
   return (
-    <div className="card space-y-4">
-      <div className="flex flex-wrap gap-2 text-sm">
-        {accounts.map((a) => (
-          <form
-            key={a}
-            action={deleteAccount}
-            onSubmit={(e) => { if (!confirm(`Hapus rekening ${a}? Transaksi lama tetap ada.`)) e.preventDefault(); }}
-            className="flex items-center rounded-lg border border-line pl-3"
-          >
-            <input type="hidden" name="name" value={a} />
-            <span>{a}</span>
-            <button aria-label={`Hapus ${a}`} className="flex h-8 w-8 items-center justify-center text-muted">
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-          </form>
-        ))}
+    <div className="card py-0">
+      <div className="divide-y divide-line">
+        {accounts.map((a) => <AccountRow key={a.name} {...a} />)}
       </div>
-      <form action={action} className="flex gap-2">
-        <input name="name" aria-label="Rekening baru" className="field" placeholder="GoPay, Jago" maxLength={24} autoComplete="off" />
+      <form action={action} className="flex gap-2 border-t border-line py-4">
+        <input name="name" aria-label="Rekening baru" className="field" placeholder="Rekening baru, misal GoPay" maxLength={24} autoComplete="off" />
         <button className="btn shrink-0 px-5" disabled={pending}>Tambah</button>
       </form>
-      {state?.message && !state.ok && <p className="text-sm text-expense">{state.message}</p>}
-      <p className="text-xs text-muted">Rekening baru yang disebut saat mencatat lewat AI juga ditambahkan otomatis</p>
+      {state?.message && !state.ok && <p className="pb-4 text-sm text-expense">{state.message}</p>}
     </div>
+  );
+}
+
+function AccountRow({ name, balance }: { name: string; balance: number | null }) {
+  const [state, action, pending] = useActionState(setAccountBalance, undefined);
+  const fmt = (n: number) => (n < 0 ? "−" : "") + "Rp " + Math.abs(n).toLocaleString("id-ID");
+  return (
+    <details className="group">
+      <summary className="flex h-14 cursor-pointer list-none items-center justify-between gap-3">
+        <span>{name}</span>
+        {balance === null ? <span className="text-sm text-accent">Atur saldo</span> : <span className="tabular-nums">{fmt(balance)}</span>}
+      </summary>
+      <div className="space-y-3 pb-4">
+        <form action={action} className="flex gap-2">
+          <input type="hidden" name="name" value={name} />
+          <input
+            name="balance"
+            aria-label={`Saldo ${name} sekarang`}
+            inputMode="numeric"
+            className="field tabular-nums"
+            placeholder="Saldo sekarang"
+            defaultValue={balance !== null ? balance.toLocaleString("id-ID") : ""}
+          />
+          <button className="btn shrink-0 px-5" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
+        </form>
+        {state?.message && !state.ok && <p className="text-sm text-expense">{state.message}</p>}
+        <form action={deleteAccount} onSubmit={(e) => { if (!confirm(`Hapus rekening ${name}? Transaksi lama tetap ada.`)) e.preventDefault(); }}>
+          <input type="hidden" name="name" value={name} />
+          <button className="text-sm text-muted">Hapus rekening</button>
+        </form>
+      </div>
+    </details>
   );
 }

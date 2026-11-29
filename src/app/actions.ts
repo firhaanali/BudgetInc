@@ -148,3 +148,13 @@ export async function deleteAccount(form: FormData) {
   await sql`delete from accounts where name = ${str(form, "name")}`;
   revalidatePath("/", "layout");
 }
+
+export async function setAccountBalance(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const raw = str(form, "balance");
+  if (!/\d/.test(raw)) return { message: "Isi saldo sekarang" };
+  const balance = rupiah(raw) * (raw.trim().startsWith("-") ? -1 : 1);
+  await sql`update accounts set opening_balance = ${balance}, balance_at = now() where name = ${str(form, "name")}`;
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Tersimpan" };
+}

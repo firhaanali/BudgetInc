@@ -24,3 +24,26 @@ export async function resolveAccount(name: unknown, known: string[], { create = 
   known.push(clean);
   return clean;
 }
+
+export type AccountBalance = { name: string; balance: number | null };
+
+/**
+ * Balance = the balance the user last entered plus every movement that happened after it.
+ * Accounts without an entered balance return null.
+ */
+export async function getAccountBalances(): Promise<AccountBalance[]> {
+  return sql<AccountBalance[]>`
+    select a.name,
+      case when a.balance_at is null then null else a.opening_balance + coalesce(sum(
+        case
+          when t.type = 'income' and t.account = a.name then t.amount
+          when t.type in ('expense', 'transfer') and t.account = a.name then -t.amount
+          when t.type = 'transfer' and t.to_account = a.name then t.amount
+          else 0
+        end), 0) end::bigint as balance
+    from accounts a
+    left join transactions t
+      on (t.account = a.name or t.to_account = a.name) and t.occurred_at > a.balance_at
+    group by a.id
+    order by a.id`;
+}
