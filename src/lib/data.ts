@@ -35,6 +35,24 @@ export async function getTransactions(p: Period): Promise<Tx[]> {
     order by occurred_at desc, id desc`;
 }
 
+export type TxFilter = { q?: string; category?: string; account?: string; type?: string };
+
+/** Transactions matching a text search and filters, inside a period or across all time when `period` is null. */
+export async function searchTransactions(f: TxFilter, period: Period | null, limit = 300): Promise<Tx[]> {
+  const like = f.q ? `%${f.q.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
+  return sql<Tx[]>`
+    select id, type, amount, category, merchant, note, account, to_account, needs_review, source, occurred_at, recurring_id
+    from transactions
+    where true
+      ${period ? sql`and occurred_at >= ${period.start} and occurred_at < ${period.end}` : sql``}
+      ${like ? sql`and (note ilike ${like} or merchant ilike ${like} or category ilike ${like} or account ilike ${like} or to_account ilike ${like})` : sql``}
+      ${f.category ? sql`and category = ${f.category}` : sql``}
+      ${f.account ? sql`and (account = ${f.account} or to_account = ${f.account})` : sql``}
+      ${f.type ? sql`and type = ${f.type}` : sql``}
+    order by occurred_at desc, id desc
+    limit ${limit}`;
+}
+
 export async function getTransaction(id: number): Promise<Tx | undefined> {
   const [t] = await sql<Tx[]>`
     select id, type, amount, category, merchant, note, account, to_account, needs_review, source, occurred_at, recurring_id
