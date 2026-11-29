@@ -49,7 +49,7 @@ export async function parseWithAI(input: string, now: Date, accounts: string[]):
       "X-Title": "BudgetInc",
     },
     body: JSON.stringify({
-      model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat",
+      model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1017",
       temperature: 0,
       response_format: { type: "json_object" },
       messages: [
