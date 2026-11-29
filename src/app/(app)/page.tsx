@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { requirePageSession } from "@/lib/session";
 import { getDashboard, getNeedsReview } from "@/lib/data";
 import { getBudgetStatus } from "@/lib/budgets";
-import { CategoryBadge } from "@/components/icons";
+import { CategoryBadge, Icon } from "@/components/icons";
+import { getInsights } from "@/lib/insights";
 import { formatDate, formatPeriod, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { QuickAdd } from "@/components/quick-add";
@@ -19,6 +20,8 @@ export default function HomePage() {
 async function Dashboard() {
   await requirePageSession();
   const [d, review, budgets] = await Promise.all([getDashboard(), getNeedsReview(), getBudgetStatus()]);
+  // Right after payday, point to the report of the period that just ended.
+  const report = d.elapsedDays <= 3 ? await getInsights(-1) : null;
   const setBalances = d.accounts.filter((b) => b.kind === "cash" && b.balance !== null);
   const billsByAccount = new Map<string, { amount: number; due: Date }>();
   for (const b of d.bills) {
@@ -82,6 +85,22 @@ async function Dashboard() {
           </Link>
         )}
       </div>
+
+      {report && report.total > 0 && (
+        <Link href="/analisis?p=-1" className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-muted">
+            <Icon name="Investasi" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px]">Laporan {formatPeriod(report.period)}</span>
+            <span className="block truncate text-xs text-muted">
+              Keluar {formatRp(report.total)} · sisa {formatRp(report.left)}
+              {report.categories[0] ? ` · terbesar ${report.categories[0].name}` : ""}
+            </span>
+          </span>
+          <Icon name="chevron" className="h-4 w-4 text-muted" />
+        </Link>
+      )}
 
       <QuickAdd />
 

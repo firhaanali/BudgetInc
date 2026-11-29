@@ -3,7 +3,8 @@ import { getDashboard, getNeedsReview } from "./data";
 import { getRecurring, occurrences } from "./schedule";
 import { getBudgetStatus } from "./budgets";
 import { notifyOnce } from "./push";
-import { formatDate, formatRp } from "./format";
+import { formatDate, formatPeriod, formatRp } from "./format";
+import { getInsights } from "./insights";
 import { periodOf, wibDate, wibDay, wibParts } from "./time";
 
 const DAY = 24 * 3600_000;
@@ -33,6 +34,19 @@ export async function sendDailyReminders(now = new Date()) {
 
   if (dateKey(d.period.start) === today && d.hasSalary) {
     await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di Payroll`, url: "/" });
+  }
+
+  // Report for the period that just ended, sent on payday.
+  if (dateKey(d.period.start) === today) {
+    const r = await getInsights(-1, now);
+    if (r.total > 0) {
+      const top = r.categories[0];
+      await notifyOnce(`report:${dateKey(r.period.start)}`, {
+        title: `Laporan ${formatPeriod(r.period)}`,
+        body: `Keluar ${formatRp(r.total)}, sisa ${formatRp(r.left)}${top ? `, terbesar ${top.name}` : ""}`,
+        url: "/analisis?p=-1",
+      });
+    }
   }
 
   const { year, month, day } = wibParts(now);

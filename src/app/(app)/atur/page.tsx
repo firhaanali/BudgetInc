@@ -32,6 +32,7 @@ async function Content() {
       </div>
       <div className="card divide-y divide-line py-0">
         <NavRow href="/atur/notifikasi" icon="bell" label="Notifikasi" />
+        <NavRow href="/api/export" icon="download" label="Ekspor semua ke CSV" external />
         <NavRow href="/atur/iphone" icon="phone" label="iPhone & email bank" />
       </div>
       {!settings.salary_amount && <p className="px-1 text-sm text-muted">Isi gaji dulu agar perkiraan dan wishlist bisa dihitung</p>}

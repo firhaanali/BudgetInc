@@ -62,7 +62,10 @@ export async function getInsights(offset: number, now = new Date()) {
     days,
     totalDays,
     total,
+    income: t.income,
     invested: t.invested,
+    // Money left from this period's income after spending and investing.
+    left: t.income - total - t.invested,
     pastAverage,
     categories,
     variableTop,

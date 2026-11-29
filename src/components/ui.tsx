@@ -62,16 +62,18 @@ export function Section({ title, action, children, id }: { title: string; action
 }
 
 /** A tappable settings-style row: icon, label, value and chevron. */
-export function NavRow({ href, icon, label, value }: { href: string; icon: string; label: string; value?: React.ReactNode }) {
+export function NavRow({ href, icon, label, value, external }: { href: string; icon: string; label: string; value?: React.ReactNode; external?: boolean }) {
+  // Downloads must be plain links so the browser fetches the file instead of client-side routing.
+  const Tag = external ? "a" : Link;
   return (
-    <Link href={href} className="flex h-14 items-center gap-3 transition-colors active:bg-soft">
+    <Tag href={href} className="flex h-14 items-center gap-3 transition-colors active:bg-soft">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-soft text-muted">
         <Icon name={icon} />
       </span>
       <span className="flex-1 text-[15px]">{label}</span>
       {value && <span className="text-sm text-muted tabular-nums">{value}</span>}
       <Icon name="chevron" className="h-4 w-4 text-muted" />
-    </Link>
+    </Tag>
   );
 }
 

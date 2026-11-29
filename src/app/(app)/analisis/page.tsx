@@ -5,6 +5,7 @@ import { getInsights } from "@/lib/insights";
 import { formatDate, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { PeriodHeader } from "@/components/period-header";
+import { getBudgetLimits } from "@/lib/budgets";
 import { Icon } from "@/components/icons";
 
 export default function AnalisisPage({ searchParams }: PageProps<"/analisis">) {
@@ -22,7 +23,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   const sp = await searchParams;
   const raw = Math.trunc(Number(sp.p));
   const offset = Number.isFinite(raw) ? Math.max(-120, Math.min(0, raw)) : 0;
-  const d = await getInsights(offset);
+  const [d, limits] = await Promise.all([getInsights(offset), getBudgetLimits()]);
+  const budgetResults = [...limits.entries()].map(([category, limit]) => ({
+    category,
+    limit,
+    spent: d.categories.find((c) => c.name === category)?.amount ?? 0,
+  }));
 
   const href = (o: number, cat?: string) => {
     const q = new URLSearchParams();
@@ -62,6 +68,53 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
           {d.invested > 0 && <>investasi <Money value={d.invested} /></>}
         </p>
       </div>
+
+      {!d.running && d.income > 0 && (
+        <Section title="Rapor periode">
+          <div className="card space-y-4">
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <p className="text-muted">Masuk</p>
+                <Money value={d.income} className="mt-0.5 block text-sm" />
+              </div>
+              <div>
+                <p className="text-muted">Terpakai</p>
+                <Money value={d.total + d.invested} className="mt-0.5 block text-sm" />
+              </div>
+              <div>
+                <p className="text-muted">Sisa</p>
+                <Money value={d.left} className={`mt-0.5 block text-sm ${d.left < 0 ? "text-expense" : "text-income"}`} />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-xs text-muted">
+                <span>Terpakai {Math.round(((d.total + d.invested) / d.income) * 100)}% dari pemasukan</span>
+                {d.invested > 0 && <span>investasi {formatRp(d.invested)}</span>}
+              </div>
+              <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-soft">
+                <div className="bg-ink/70" style={{ width: `${Math.min(100, (d.total / d.income) * 100)}%` }} />
+                <div className="bg-accent" style={{ width: `${Math.min(100, (d.invested / d.income) * 100)}%` }} />
+              </div>
+            </div>
+            {budgetResults.length > 0 && (
+              <div className="space-y-2 border-t border-line pt-3">
+                {budgetResults.map((b) => {
+                  const ok = b.spent <= b.limit;
+                  return (
+                    <div key={b.category} className="flex items-center gap-2 text-sm">
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-full ${ok ? "bg-income/15 text-income" : "bg-expense/15 text-expense"}`}>
+                        <Icon name={ok ? "check" : "close"} className="h-3 w-3" />
+                      </span>
+                      <span className="flex-1 truncate">{b.category}</span>
+                      <span className="text-xs text-muted tabular-nums">{formatRp(b.spent)} / {formatRp(b.limit)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </Section>
+      )}
 
       {d.total > 0 && (
         <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">

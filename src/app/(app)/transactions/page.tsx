@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { periodOf, shiftPeriod } from "@/lib/time";
 import { Money, PageLoading, TxRow } from "@/components/ui";
 import { PeriodHeader } from "@/components/period-header";
+import { Icon } from "@/components/icons";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
@@ -67,6 +68,12 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
           <div className="card divide-y divide-line py-0">{list.map((t) => <TxRow key={t.id} tx={t} />)}</div>
         </section>
       ))}
+      {txs.length > 0 && (
+        <a href={`/api/export?p=${offset}`} className="flex items-center justify-center gap-1.5 py-2 text-sm text-accent">
+          <Icon name="download" className="h-4 w-4" />
+          Unduh CSV periode ini
+        </a>
+      )}
     </div>
   );
 }
