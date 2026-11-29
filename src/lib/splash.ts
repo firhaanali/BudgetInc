@@ -14,6 +14,6 @@ export const SPLASH_SIZES = [
 ];
 
 export const startupImages = SPLASH_SIZES.map((s) => ({
-  url: `/splash?w=${s.w}&h=${s.h}`,
+  url: `/splash/${s.w}x${s.h}.png`,
   media: `(device-width: ${s.dw}px) and (device-height: ${s.dh}px) and (-webkit-device-pixel-ratio: ${s.dpr}) and (orientation: portrait)`,
 }));
