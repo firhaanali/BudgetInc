@@ -163,7 +163,7 @@ export async function getDashboard(now = new Date()) {
     fixedRemaining,
     bills,
     accounts,
-    next: { salary: settings.salary_amount, savings: savingsNext },
+    next: { salary: settings.salary_amount, savings: savingsNext, fixed: fixedNext, variable: variableNext, fromHistory: avgVariable !== null },
     recent: txs.slice(0, 5),
     hasSalary: settings.salary_amount > 0,
   };

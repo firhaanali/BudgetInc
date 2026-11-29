@@ -48,6 +48,16 @@ export async function getWishlist(now = new Date()) {
     nextSavings: d.next.savings,
     hasSalary: d.hasSalary,
     period: d.period,
+    // Parts of the calculation, shown on the plan page so every number can be checked.
+    breakdown: {
+      fixedRemaining: d.fixedRemaining,
+      dailyPace: d.dailyPace,
+      remainingDays: d.remainingDays,
+      salary: d.next.salary,
+      fixedNext: d.next.fixed,
+      variableNext: d.next.variable,
+      variableFromHistory: d.next.fromHistory,
+    },
     money,
     accounts: known.map((a) => ({ name: a.name, balance: a.balance! })),
     bills: d.bills,

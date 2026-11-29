@@ -43,6 +43,37 @@ async function Content() {
         </dl>
       </section>
 
+      <details className="card -mt-3 py-0">
+        <summary className="flex h-12 cursor-pointer list-none items-center justify-between text-sm">
+          <span>Cara hitung</span>
+          <Icon name="chevron" className="h-4 w-4 rotate-90 text-muted" />
+        </summary>
+        <div className="space-y-4 pb-4 text-sm">
+          <Calc
+            rows={[
+              [w.usesBalances ? "Saldo semua rekening" : "Sisa uang periode ini", w.money],
+              ["Potongan rutin dan tagihan sebelum gajian", -w.breakdown.fixedRemaining],
+              [`Belanja harian ${formatRp(w.breakdown.dailyPace)} × ${w.breakdown.remainingDays} hari`, -w.breakdown.dailyPace * w.breakdown.remainingDays],
+            ]}
+            total={["Akhir periode", w.projectedEnd]}
+          />
+          <Calc rows={[["Akhir periode", w.projectedEnd], ["Cadangan 10% gaji", -w.cushion]]} total={["Aman dibelanjakan", w.spendable]} />
+          {w.hasSalary && (
+            <Calc
+              rows={[
+                ["Gaji", w.breakdown.salary],
+                ["Potongan rutin dan tagihan periode depan", -w.breakdown.fixedNext],
+                [w.breakdown.variableFromHistory ? "Rata-rata belanja periode lalu" : "Perkiraan belanja dari rata-rata harian", -w.breakdown.variableNext],
+              ]}
+              total={["Sisa gaji berikutnya", w.nextSavings]}
+            />
+          )}
+          <p className="text-xs text-muted">
+            Belanja harian dihitung dari pengeluaran sehari-hari periode ini (di bawah Rp250 ribu), tanpa cicilan, tagihan, dan belanja besar
+          </p>
+        </div>
+      </details>
+
       <Section title="Wishlist">
         <div className="card py-0">
           {w.items.length > 0 && (
@@ -101,4 +132,21 @@ function VerdictText({ verdict }: { verdict: Verdict }) {
   if (verdict.kind === "now") return <>Aman dibeli</>;
   if (verdict.kind === "no") return <>Belum terjangkau</>;
   return <>{verdict.periods === 1 ? `Setelah gajian ${formatDate(verdict.date)}` : `${verdict.periods} periode lagi · ${formatMonth(verdict.date)}`}</>;
+}
+
+function Calc({ rows, total }: { rows: [string, number][]; total: [string, number] }) {
+  return (
+    <div className="space-y-1.5">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3">
+          <span className="text-muted">{label}</span>
+          <Money value={value} className="shrink-0" />
+        </div>
+      ))}
+      <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-medium">
+        <span>{total[0]}</span>
+        <Money value={total[1]} className={`shrink-0 ${total[1] < 0 ? "text-expense" : ""}`} />
+      </div>
+    </div>
+  );
 }
