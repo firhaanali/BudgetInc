@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { saveRecurring } from "@/app/actions";
-import { ACCOUNTS, EXPENSE_CATEGORIES } from "@/lib/categories";
+import { EXPENSE_CATEGORIES } from "@/lib/categories";
 
 const KINDS = [
   { value: "installment", label: "Cicilan", category: "Cicilan" },
@@ -10,7 +10,7 @@ const KINDS = [
   { value: "bill", label: "Tagihan", category: "Tempat Tinggal" },
 ] as const;
 
-export function RecurringForm({ currentMonth }: { currentMonth: string }) {
+export function RecurringForm({ currentMonth, accounts }: { currentMonth: string; accounts: string[] }) {
   const [state, action, pending] = useActionState(saveRecurring, undefined);
   const [kind, setKind] = useState<(typeof KINDS)[number]["value"]>("installment");
   const formRef = useRef<HTMLFormElement>(null);
@@ -58,8 +58,8 @@ export function RecurringForm({ currentMonth }: { currentMonth: string }) {
         </div>
         <div>
           <label className="label" htmlFor="r-acc">Dipotong dari</label>
-          <select id="r-acc" name="account" className="field" defaultValue={ACCOUNTS[0]}>
-            {ACCOUNTS.map((a) => <option key={a}>{a}</option>)}
+          <select id="r-acc" name="account" className="field" defaultValue={accounts[0]}>
+            {accounts.map((a) => <option key={a}>{a}</option>)}
           </select>
         </div>
       </div>

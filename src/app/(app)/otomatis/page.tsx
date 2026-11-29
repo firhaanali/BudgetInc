@@ -3,11 +3,12 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { getRecurringOverview, getSettings } from "@/lib/data";
 import { loadHolidays } from "@/lib/holidays";
+import { getAccounts } from "@/lib/accounts";
 import { formatDate, formatMonth } from "@/lib/format";
 import { monthKey, periodOf, wibParts } from "@/lib/time";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
 import { RecurringForm } from "@/components/recurring-form";
-import { CopyField, DeleteRecurringButton, SalaryForm } from "@/components/client-bits";
+import { AccountsEditor, CopyField, DeleteRecurringButton, SalaryForm } from "@/components/client-bits";
 
 export default function OtomatisPage() {
   return (
@@ -23,7 +24,7 @@ export default function OtomatisPage() {
 async function Content() {
   await connection();
   const now = new Date();
-  const [items, settings, h] = await Promise.all([getRecurringOverview(now), getSettings(), headers(), loadHolidays()]);
+  const [items, settings, h, accounts] = await Promise.all([getRecurringOverview(now), getSettings(), headers(), getAccounts(), loadHolidays()]);
   const { year, month } = wibParts(now);
   const nextPay = periodOf(now).end;
   const afterPay = periodOf(nextPay).end;
@@ -70,9 +71,13 @@ async function Content() {
           </div>
           <details className={`group py-4 ${items.length ? "border-t border-line" : ""}`}>
             <summary className="cursor-pointer list-none text-sm text-accent">Tambah cicilan, langganan, atau tagihan</summary>
-            <RecurringForm currentMonth={monthKey(year, month)} />
+            <RecurringForm currentMonth={monthKey(year, month)} accounts={accounts} />
           </details>
         </div>
+      </Section>
+
+      <Section title="Rekening">
+        <AccountsEditor accounts={accounts} />
       </Section>
 
       <Section title="Catat otomatis dari email bank">

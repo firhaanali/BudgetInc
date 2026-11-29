@@ -1,16 +1,18 @@
 import "server-only";
 import { sql } from "./db";
+import { INVESTMENT } from "./categories";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
 import { daysBetween, periodOf, shiftPeriod, type Period } from "./time";
 
 export type Tx = {
   id: number;
-  type: "expense" | "income";
+  type: "expense" | "income" | "transfer";
   amount: number;
   category: string;
   merchant: string | null;
   note: string | null;
   account: string | null;
+  to_account: string | null;
   needs_review: boolean;
   source: "manual" | "ai" | "email" | "recurring" | "salary";
   occurred_at: Date;
@@ -25,7 +27,7 @@ export async function getSettings() {
 
 export async function getTransactions(p: Period): Promise<Tx[]> {
   return sql<Tx[]>`
-    select id, type, amount, category, merchant, note, account, needs_review, source, occurred_at, recurring_id
+    select id, type, amount, category, merchant, note, account, to_account, needs_review, source, occurred_at, recurring_id
     from transactions
     where occurred_at >= ${p.start} and occurred_at < ${p.end}
     order by occurred_at desc, id desc`;
@@ -33,30 +35,37 @@ export async function getTransactions(p: Period): Promise<Tx[]> {
 
 export async function getTransaction(id: number): Promise<Tx | undefined> {
   const [t] = await sql<Tx[]>`
-    select id, type, amount, category, merchant, note, account, needs_review, source, occurred_at, recurring_id
+    select id, type, amount, category, merchant, note, account, to_account, needs_review, source, occurred_at, recurring_id
     from transactions where id = ${id}`;
   return t;
 }
 
-/** Spending not coming from scheduled debits — the part that varies day to day. */
-const isVariableExpense = (t: Tx) => t.type === "expense" && t.source !== "recurring";
-
-function totals(txs: Tx[]) {
+/**
+ * Transfers between own accounts are ignored. Investments are kept apart from spending
+ * but still reduce what is left to spend.
+ */
+export function totals(txs: Tx[]) {
   let income = 0;
   let expense = 0;
+  let invested = 0;
   let variable = 0;
   const byCategory = new Map<string, number>();
   for (const t of txs) {
+    if (t.type === "transfer") continue;
     if (t.type === "income") {
       income += t.amount;
       continue;
     }
+    if (t.category === INVESTMENT) {
+      invested += t.amount;
+      continue;
+    }
     expense += t.amount;
-    if (isVariableExpense(t)) variable += t.amount;
+    if (t.source !== "recurring") variable += t.amount;
     byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + t.amount);
   }
   const categories = [...byCategory.entries()].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount);
-  return { income, expense, variable, categories };
+  return { income, expense, invested, variable, categories };
 }
 
 const fixedDue = (recs: Recurring[], from: Date, to: Date) =>
@@ -93,7 +102,7 @@ export async function getDashboard(now = new Date()) {
   const remainingDays = Math.max(0, totalDays - elapsedDays);
   const dailyPace = t.variable / elapsedDays;
   const fixedRemaining = fixedDue(recs, now, period.end);
-  const balance = t.income - t.expense;
+  const balance = t.income - t.expense - t.invested;
   const projectedEnd = balance - fixedRemaining - dailyPace * remainingDays;
 
   const next = shiftPeriod(period, 1);
@@ -138,7 +147,7 @@ export async function getDashboard(now = new Date()) {
 
 export async function getNeedsReview(): Promise<Tx[]> {
   return sql<Tx[]>`
-    select id, type, amount, category, merchant, note, account, needs_review, source, occurred_at, recurring_id
+    select id, type, amount, category, merchant, note, account, to_account, needs_review, source, occurred_at, recurring_id
     from transactions where needs_review
     order by occurred_at desc, id desc
     limit 20`;

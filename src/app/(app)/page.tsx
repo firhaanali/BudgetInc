@@ -19,7 +19,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const [d, review, sp] = await Promise.all([getDashboard(), getNeedsReview(), searchParams]);
 
   const day = Math.min(Math.ceil(d.elapsedDays), Math.round(d.totalDays));
-  const used = d.income > 0 ? Math.min(1, d.expense / d.income) : 0;
+  const used = d.income > 0 ? Math.min(1, (d.expense + d.invested) / d.income) : 0;
   const today = Math.min(1, d.elapsedDays / d.totalDays);
 
   const pick = (name: unknown) => d.categories.find((c) => c.name === name)?.name;
@@ -51,7 +51,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
           <span>Hari ke-{day} dari {Math.round(d.totalDays)} · gajian {formatDate(d.period.end)}</span>
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm">
+        <dl className={`mt-5 grid gap-4 border-t border-line pt-4 text-sm ${d.invested > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
           <div>
             <dt className="text-muted">Masuk</dt>
             <dd><Money value={d.income} /></dd>
@@ -60,6 +60,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
             <dt className="text-muted">Keluar</dt>
             <dd><Money value={d.expense} /></dd>
           </div>
+          {d.invested > 0 && (
+            <div>
+              <dt className="text-muted">Investasi</dt>
+              <dd><Money value={d.invested} /></dd>
+            </div>
+          )}
         </dl>
       </header>
 

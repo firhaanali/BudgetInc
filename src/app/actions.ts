@@ -7,7 +7,8 @@ import { sql } from "@/lib/db";
 import { ingest } from "@/lib/ingest";
 import { SESSION_COOKIE, isValidAccessKey, sessionCookie, sessionToken } from "@/lib/auth";
 import { requireSession } from "@/lib/session";
-import { ACCOUNTS, normalizeAccount, normalizeCategory, type TxType } from "@/lib/categories";
+import { normalizeCategory, type TxType } from "@/lib/categories";
+import { getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
 import { loadHolidays } from "@/lib/holidays";
@@ -46,19 +47,26 @@ export async function quickAdd(_: FormState, form: FormData): Promise<FormState>
 export async function saveTransaction(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
   const id = Number(str(form, "id")) || null;
-  const type: TxType = str(form, "type") === "income" ? "income" : "expense";
+  const rawType = str(form, "type");
+  const type: TxType = rawType === "income" || rawType === "transfer" ? rawType : "expense";
   const amount = rupiah(str(form, "amount"));
   const occurred = str(form, "occurred_at");
   if (!amount) return { message: "Nominal wajib diisi" };
   if (!occurred) return { message: "Tanggal wajib diisi" };
+  const accounts = await getAccounts();
+  const account = await resolveAccount(str(form, "account"), accounts);
+  const toAccount = type === "transfer" ? await resolveAccount(str(form, "to_account"), accounts) : null;
+  if (type === "transfer" && (!account || !toAccount)) return { message: "Pilih rekening asal dan tujuan" };
+  if (type === "transfer" && account === toAccount) return { message: "Rekening asal dan tujuan harus berbeda" };
 
   const values = {
     type,
     amount,
     category: normalizeCategory(type, str(form, "category")),
     note: str(form, "note") || null,
-    merchant: str(form, "merchant") || null,
-    account: normalizeAccount(str(form, "account")),
+    merchant: type === "transfer" ? null : str(form, "merchant") || null,
+    account,
+    to_account: toAccount,
     needs_review: false,
     occurred_at: fromWibInput(occurred),
   };
@@ -97,7 +105,7 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
   const now = new Date();
   // Optionally count a debit that already happened this period so the current budget is accurate.
   const trackFrom = form.get("include_current") === "on" ? periodOf(now).start : now;
-  const account = normalizeAccount(str(form, "account")) ?? ACCOUNTS[0];
+  const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? "Payroll";
   await sql`
     insert into recurring (name, kind, amount, category, day_of_month, start_month, end_month, account, track_from)
     values (${name}, ${kind}, ${amount}, ${normalizeCategory("expense", str(form, "category"))}, ${day},
@@ -124,4 +132,19 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
     where id = 1`;
   revalidatePath("/", "layout");
   return { ok: true, message: "Tersimpan" };
+}
+
+export async function addAccount(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const name = await resolveAccount(str(form, "name"), await getAccounts());
+  if (!name) return { message: "Nama kosong atau rekening sudah 20" };
+  revalidatePath("/", "layout");
+  return { ok: true, message: `${name} ditambahkan` };
+}
+
+export async function deleteAccount(form: FormData) {
+  await requireSession();
+  // Past transactions keep the name as text, so history stays readable.
+  await sql`delete from accounts where name = ${str(form, "name")}`;
+  revalidatePath("/", "layout");
 }

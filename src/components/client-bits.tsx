@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { deleteRecurring, saveSettings } from "@/app/actions";
+import { addAccount, deleteAccount, deleteRecurring, saveSettings } from "@/app/actions";
 
 export function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -46,5 +46,37 @@ export function SalaryForm({ salary }: { salary: number }) {
       <input name="salary_amount" aria-label="Gaji bersih per bulan" inputMode="numeric" className="field tabular-nums" placeholder="Gaji bersih" defaultValue={salary ? salary.toLocaleString("id-ID") : ""} />
       <button className="btn shrink-0 px-5" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
     </form>
+  );
+}
+
+export function AccountsEditor({ accounts }: { accounts: string[] }) {
+  const [state, action, pending] = useActionState(addAccount, undefined);
+  return (
+    <div className="card space-y-4">
+      <div className="flex flex-wrap gap-2 text-sm">
+        {accounts.map((a) => (
+          <form
+            key={a}
+            action={deleteAccount}
+            onSubmit={(e) => { if (!confirm(`Hapus rekening ${a}? Transaksi lama tetap ada.`)) e.preventDefault(); }}
+            className="flex items-center rounded-lg border border-line pl-3"
+          >
+            <input type="hidden" name="name" value={a} />
+            <span>{a}</span>
+            <button aria-label={`Hapus ${a}`} className="flex h-8 w-8 items-center justify-center text-muted">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </form>
+        ))}
+      </div>
+      <form action={action} className="flex gap-2">
+        <input name="name" aria-label="Rekening baru" className="field" placeholder="GoPay, Jago" maxLength={24} autoComplete="off" />
+        <button className="btn shrink-0 px-5" disabled={pending}>Tambah</button>
+      </form>
+      {state?.message && !state.ok && <p className="text-sm text-expense">{state.message}</p>}
+      <p className="text-xs text-muted">Rekening baru yang disebut saat mencatat lewat AI juga ditambahkan otomatis</p>
+    </div>
   );
 }

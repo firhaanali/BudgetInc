@@ -12,6 +12,21 @@ const timeFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hou
 const dayFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
 
 export function TxRow({ tx, showDay }: { tx: Tx; showDay?: boolean }) {
+  const when = showDay ? dayFmt.format(tx.occurred_at) : timeFmt.format(tx.occurred_at);
+  if (tx.type === "transfer") {
+    return (
+      <Link href={`/transactions/${tx.id}`} className="flex h-14 items-center justify-between gap-3 transition-colors active:bg-soft">
+        <div className="min-w-0">
+          <p className="truncate">{tx.account ?? "?"} → {tx.to_account ?? "?"}</p>
+          <p className="truncate text-xs text-muted">
+            {[tx.note || "Pindah dana", when].join(" · ")}
+            {tx.needs_review && <span className="text-accent"> · lengkapi</span>}
+          </p>
+        </div>
+        <span className="shrink-0 text-muted tabular-nums">{formatRp(tx.amount)}</span>
+      </Link>
+    );
+  }
   return (
     <Link href={`/transactions/${tx.id}`} className="flex h-14 items-center justify-between gap-3 transition-colors active:bg-soft">
       <div className="min-w-0">
@@ -20,11 +35,11 @@ export function TxRow({ tx, showDay }: { tx: Tx; showDay?: boolean }) {
           {tx.merchant && <span className="text-muted"> · {tx.merchant}</span>}
         </p>
         <p className="truncate text-xs text-muted">
-          {[tx.category, tx.account, showDay ? dayFmt.format(tx.occurred_at) : timeFmt.format(tx.occurred_at)].filter(Boolean).join(" · ")}
+          {[tx.category, tx.account, when].filter(Boolean).join(" · ")}
           {tx.needs_review && <span className="text-accent"> · lengkapi</span>}
         </p>
       </div>
-      <Money value={tx.amount} signed={tx.type} className="shrink-0" />
+      <Money value={tx.amount} signed={tx.type === "income" ? "income" : "expense"} className="shrink-0" />
     </Link>
   );
 }

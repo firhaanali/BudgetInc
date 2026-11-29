@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getTransactions, type Tx } from "@/lib/data";
+import { getTransactions, totals, type Tx } from "@/lib/data";
+import { INVESTMENT } from "@/lib/categories";
 import { syncScheduled } from "@/lib/schedule";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { periodOf, shiftPeriod } from "@/lib/time";
@@ -28,11 +29,10 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
     const key = formatDate(t.occurred_at);
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
-  const income = txs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
-  const expense = txs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const { income, expense, invested } = totals(txs);
   const byAccount = new Map<string, number>();
   for (const t of txs) {
-    if (t.type === "expense") byAccount.set(t.account ?? "Belum diisi", (byAccount.get(t.account ?? "Belum diisi") ?? 0) + t.amount);
+    if (t.type === "expense" && t.category !== INVESTMENT) byAccount.set(t.account ?? "Belum diisi", (byAccount.get(t.account ?? "Belum diisi") ?? 0) + t.amount);
   }
   const href = (o: number) => (o === 0 ? "/transactions" : `/transactions?p=${o}`);
 
@@ -48,11 +48,14 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
       </header>
 
       <div className="space-y-1 text-sm text-muted tabular-nums">
-        <p>Masuk <Money value={income} className="text-ink" /> · Keluar <Money value={expense} className="text-ink" /></p>
+        <p>
+          Masuk <Money value={income} className="text-ink" /> · Keluar <Money value={expense} className="text-ink" />
+          {invested > 0 && <> · Investasi <Money value={invested} className="text-ink" /></>}
+        </p>
         {byAccount.size > 0 && (
           <p className="text-xs">
             {[...byAccount.entries()].map(([a, v], i) => (
-              <span key={a}>{i > 0 && " · "}{a === "Rekening Payroll" ? "Payroll" : a} <Money value={v} /></span>
+              <span key={a}>{i > 0 && " · "}{a} <Money value={v} /></span>
             ))}
           </p>
         )}

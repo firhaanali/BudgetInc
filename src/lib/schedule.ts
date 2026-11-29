@@ -91,7 +91,7 @@ export async function syncScheduled(now = new Date()) {
         category: "Gaji",
         merchant: null,
         note: "Gaji bulanan",
-        account: "Rekening Payroll",
+        account: "Payroll",
         source: "salary",
         occurred_at: pay,
         recurring_id: null,

@@ -40,7 +40,7 @@ function summarize(r: Awaited<ReturnType<typeof ingest>>) {
   if (r.created.length === 0 && r.skipped.length === 0) return "Tidak ada transaksi yang terbaca";
   if (r.created.length === 0) return "Dilewati: sudah tercatat otomatis";
   const rp = (n: number) => "Rp" + n.toLocaleString("id-ID");
-  const parts = r.created.map((t) => `${t.type === "income" ? "+" : "-"}${rp(t.amount)} ${t.note ?? t.category}`);
+  const parts = r.created.map((t) => `${t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}${rp(t.amount)} ${t.note ?? t.category}`);
   if (r.skipped.length) parts.push(`${r.skipped.length} dilewati (sudah tercatat)`);
   const review = r.created.some((t) => t.needs_review) ? ". Lengkapi tempat dan sumber dana di app" : "";
   return "Tercatat: " + parts.join(", ") + review;

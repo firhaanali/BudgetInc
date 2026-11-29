@@ -39,6 +39,19 @@ create index if not exists transactions_occurred_at_idx on transactions (occurre
 
 alter table transactions add column if not exists account text;
 alter table transactions add column if not exists needs_review boolean not null default false;
-alter table recurring add column if not exists account text not null default 'Rekening Payroll';
-update transactions set account = 'Rekening Payroll' where account is null and source in ('salary', 'recurring');
+alter table recurring add column if not exists account text not null default 'Payroll';
+update transactions set account = 'Payroll' where account is null and source in ('salary', 'recurring');
 create index if not exists transactions_needs_review_idx on transactions (occurred_at desc) where needs_review;
+
+create table if not exists accounts (
+  id serial primary key,
+  name text not null unique,
+  created_at timestamptz not null default now()
+);
+update transactions set account = 'Payroll' where account = 'Rekening Payroll';
+update recurring set account = 'Payroll' where account = 'Rekening Payroll';
+alter table recurring alter column account set default 'Payroll';
+insert into accounts (name) values ('Payroll'), ('OCTO Pay'), ('Cash'), ('BCA'), ('OVO') on conflict do nothing;
+alter table transactions add column if not exists to_account text;
+alter table transactions drop constraint if exists transactions_type_check;
+alter table transactions add constraint transactions_type_check check (type in ('expense', 'income', 'transfer'));
