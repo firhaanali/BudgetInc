@@ -36,7 +36,7 @@ export async function quickAdd(_: FormState, form: FormData): Promise<FormState>
     revalidatePath("/", "layout");
     if (r.created.length === 0) return { message: "AI tidak menemukan nominal. Coba tulis seperti: bensin 30rb" };
     const list = r.created.map((t) => `${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}`).join(", ");
-    const review = r.created.some((t) => t.needs_review) ? ". Lengkapi tempat dan sumber dananya di bawah" : "";
+    const review = r.created.some((t) => t.needs_review) ? ". Lengkapi detailnya di bagian Perlu dilengkapi" : "";
     return { ok: true, message: `Tercatat: ${list}${review}` };
   } catch (err) {
     console.error("quickAdd failed", err);
