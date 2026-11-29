@@ -13,6 +13,7 @@ import { sendToAll } from "@/lib/push";
 import { checkBudgetAlerts } from "@/lib/reminders";
 import { getBudgetStatus } from "@/lib/budgets";
 import { learnMerchant } from "@/lib/merchants";
+import { backupDatabase } from "@/lib/backup";
 import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
@@ -383,4 +384,16 @@ export async function reconcileBalances(_: FormState, form: FormData): Promise<F
   await sql`update settings set reconciled_at = now() where id = 1`;
   revalidatePath("/", "layout");
   return { ok: true, message: changes.length ? `Disesuaikan: ${changes.join(", ")}` : "Semua saldo sudah cocok" };
+}
+
+export async function createBackupNow(): Promise<FormState> {
+  await requireSession();
+  try {
+    const name = await backupDatabase();
+    revalidatePath("/atur/cadangan");
+    return name ? { ok: true, message: "Cadangan dibuat" } : { message: "Penyimpanan cadangan belum diatur" };
+  } catch (err) {
+    console.error("backup failed", err);
+    return { message: "Gagal membuat cadangan, coba lagi" };
+  }
 }

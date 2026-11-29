@@ -39,6 +39,7 @@ async function Content() {
       </div>
       <div className="card divide-y divide-line py-0">
         <NavRow href="/atur/notifikasi" icon="bell" label="Notifikasi" />
+        <NavRow href="/atur/cadangan" icon="download" label="Cadangan data" />
         <NavRow href="/api/export" icon="download" label="Ekspor semua ke CSV" external />
         <NavRow href="/atur/iphone" icon="phone" label="iPhone & email bank" />
       </div>
