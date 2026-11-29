@@ -26,8 +26,9 @@ async function fetchHolidays(): Promise<string[]> {
   const res = await fetch(SOURCE, { signal: AbortSignal.timeout(5000) });
   if (!res.ok) throw new Error(`Holiday source returned ${res.status}`);
   const data: Record<string, { holiday?: boolean }> = await res.json();
-  const dates = Object.keys(data).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && data[k]?.holiday === true);
-  if (dates.length < 10) throw new Error("Holiday source looks empty");
+  // Only days that can move payday matter (the 18th–25th); this also bounds what a tampered file could do.
+  const dates = Object.keys(data).filter((k) => /^\d{4}-\d{2}-(1[89]|2[0-5])$/.test(k) && data[k]?.holiday === true);
+  if (dates.length < 3 || dates.length > 200) throw new Error(`Holiday source looks wrong (${dates.length} dates)`);
   return dates;
 }
 

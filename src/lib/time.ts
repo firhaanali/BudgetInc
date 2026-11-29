@@ -31,7 +31,7 @@ const isDayOff = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6 || isHo
 /** Salary day: the 25th at 02:00 WIB, moved back to the last working day before a weekend or holiday. */
 export function payday(year: number, month: number): Date {
   const d = new Date(Date.UTC(year, month, 25));
-  while (isDayOff(d)) d.setUTCDate(d.getUTCDate() - 1);
+  for (let i = 0; i < 7 && isDayOff(d); i++) d.setUTCDate(d.getUTCDate() - 1);
   return wibDate(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 2);
 }
 
