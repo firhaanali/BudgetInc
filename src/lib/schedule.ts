@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "./db";
+import { loadHolidays } from "./holidays";
 import { daysInMonth, monthKey, periodOf, startOfWibDay, wibDate, wibParts } from "./time";
 
 export type Recurring = {
@@ -73,6 +74,7 @@ export function nextDue(r: Recurring, now: Date): Date | null {
  * Idempotent through dedupe keys, so it is safe to call on every request.
  */
 export async function syncScheduled(now = new Date()) {
+  await loadHolidays();
   const [settings] = await sql<{ salary_amount: number; salary_since: Date | null }[]>`
     select salary_amount, salary_since from settings where id = 1`;
 

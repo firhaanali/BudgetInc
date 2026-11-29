@@ -10,6 +10,7 @@ import { requireSession } from "@/lib/session";
 import { ACCOUNTS, normalizeAccount, normalizeCategory, type TxType } from "@/lib/categories";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
+import { loadHolidays } from "@/lib/holidays";
 
 export type FormState = { ok?: boolean; message?: string } | undefined;
 
@@ -92,6 +93,7 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
   if (kind === "installment" && !/^\d{4}-\d{2}$/.test(end)) return { message: "Cicilan wajib punya bulan terakhir" };
   if (end && end < start) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };
 
+  await loadHolidays();
   const now = new Date();
   // Optionally count a debit that already happened this period so the current budget is accurate.
   const trackFrom = form.get("include_current") === "on" ? periodOf(now).start : now;
@@ -113,6 +115,7 @@ export async function deleteRecurring(form: FormData) {
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
   const salary = rupiah(str(form, "salary_amount"));
+  await loadHolidays();
   // Start counting salary from the current period so this month's payday is included.
   await sql`
     update settings

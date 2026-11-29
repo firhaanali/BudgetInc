@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import { getRecurringOverview, getSettings } from "@/lib/data";
+import { loadHolidays } from "@/lib/holidays";
 import { formatDate, formatMonth } from "@/lib/format";
 import { monthKey, periodOf, wibParts } from "@/lib/time";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
@@ -22,7 +23,7 @@ export default function OtomatisPage() {
 async function Content() {
   await connection();
   const now = new Date();
-  const [items, settings, h] = await Promise.all([getRecurringOverview(now), getSettings(), headers()]);
+  const [items, settings, h] = await Promise.all([getRecurringOverview(now), getSettings(), headers(), loadHolidays()]);
   const { year, month } = wibParts(now);
   const nextPay = periodOf(now).end;
   const afterPay = periodOf(nextPay).end;
