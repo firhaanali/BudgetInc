@@ -26,12 +26,14 @@ const THREE_DAYS = 3 * 24 * 3600_000;
  * Parses free text or a bank email with AI and records the transactions.
  * Bank emails for auto-debits and salary are skipped when the scheduler already recorded them.
  */
-export async function ingest(input: string, source: "ai" | "email", now = new Date()): Promise<IngestResult> {
+export async function ingest(input: string, source: "ai" | "email", now = new Date(), image?: string): Promise<IngestResult> {
   await syncScheduled(now);
-  const text = source === "email" ? cleanEmail(input) : input.trim().slice(0, 1000);
+  const text = source === "email" ? cleanEmail(input) : input.trim().slice(0, 1000) || (image ? "Foto struk" : "");
   if (!text) return { created: [], skipped: [] };
 
-  const emailKey = source === "email" ? "email:" + createHash("sha256").update(text).digest("hex").slice(0, 32) : null;
+  // The same email or the same photo is recorded only once.
+  const hash = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
+  const emailKey = source === "email" ? "email:" + hash(text) : image ? "receipt:" + hash(image) : null;
   if (emailKey) {
     const [seen] = await sql`select 1 from transactions where dedupe_key like ${emailKey + ":%"} limit 1`;
     if (seen) return { created: [], skipped: [], duplicate: true };
@@ -39,7 +41,7 @@ export async function ingest(input: string, source: "ai" | "email", now = new Da
 
   // A bank notification describes one transaction; cap it so a crafted email cannot flood the ledger.
   const accounts = await getAccounts();
-  const parsed = (await parseWithAI(text, now, accounts)).slice(0, source === "email" ? 2 : 10);
+  const parsed = (await parseWithAI(text, now, accounts, image)).slice(0, source === "email" ? 2 : image ? 1 : 10);
   const result: IngestResult = { created: [], skipped: [] };
 
   for (const [i, p] of parsed.entries()) {

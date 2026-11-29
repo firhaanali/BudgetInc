@@ -4,6 +4,7 @@ import { sql } from "@/lib/db";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { periodOf, shiftPeriod } from "@/lib/time";
 import { formatPeriod } from "@/lib/format";
+import { csvCell } from "@/lib/csv";
 
 type Row = {
   occurred_at: Date;
@@ -20,13 +21,6 @@ type Row = {
 
 const TYPES: Record<string, string> = { expense: "Keluar", income: "Masuk", transfer: "Pindah" };
 const SOURCES: Record<string, string> = { manual: "Manual", ai: "AI", email: "Email bank", recurring: "Rutin", salary: "Gaji" };
-
-// Quote every cell; text starting with = + - @ gets a leading apostrophe so spreadsheets never run it as a formula.
-const cell = (v: string | number) => {
-  let s = String(v);
-  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return `"${s.replace(/"/g, '""')}"`;
-};
 
 const wib = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
 
@@ -61,11 +55,11 @@ export async function GET(request: Request) {
       SOURCES[r.source] ?? r.source,
       r.needs_review ? "Ya" : "",
     ]
-      .map(cell)
+      .map(csvCell)
       .join(","),
   );
   // BOM so Excel opens the file as UTF-8.
-  const csv = "﻿" + [header.map(cell).join(","), ...lines].join("\r\n") + "\r\n";
+  const csv = "﻿" + [header.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
   const name = period ? `budgetinc-${formatPeriod(period).replace(/\s+/g, "")}.csv` : "budgetinc-semua.csv";
 
   return new Response(csv, {

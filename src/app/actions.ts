@@ -270,3 +270,26 @@ export async function saveBudgets(_: FormState, form: FormData): Promise<FormSta
   revalidatePath("/", "layout");
   return { ok: true, message: "Tersimpan" };
 }
+
+const MAX_RECEIPT_CHARS = 1_800_000;
+
+/** Reads a receipt photo (resized JPEG data URL from the client) with AI and records it like a quick note. */
+export async function scanReceipt(image: string, note: string): Promise<FormState> {
+  await requireSession();
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_RECEIPT_CHARS) {
+    return { message: "Foto tidak bisa dibaca, coba ambil ulang" };
+  }
+  try {
+    const r = await ingest(note.trim().slice(0, 200), "ai", new Date(), image);
+    revalidatePath("/", "layout");
+    if (r.duplicate) return { message: "Struk ini sudah pernah dicatat" };
+    const t = r.created[0];
+    if (!t) return { message: "Total belanja tidak terbaca. Coba foto lebih dekat dan terang" };
+    after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
+    const review = t.needs_review ? ". Lengkapi detailnya di bagian Perlu dilengkapi" : "";
+    return { ok: true, message: `Tercatat dari struk: ${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}${review}` };
+  } catch (err) {
+    console.error("scanReceipt failed", err);
+    return { message: "AI sedang tidak bisa dihubungi. Coba lagi" };
+  }
+}

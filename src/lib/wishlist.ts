@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { getDashboard } from "./data";
-import { shiftPeriod } from "./time";
+import { shiftPeriod, type Period } from "./time";
 
 export type WishItem = { id: number; name: string; price: number; need: boolean };
 
@@ -32,19 +32,9 @@ export async function getWishlist(now = new Date()) {
   const spendable = projectedEnd - cushion;
   const surplus = d.hasSalary ? d.next.savings : 0;
 
-  // Running total of everything above it in the list, so items are funded in order.
-  let committed = 0;
-  const list = items.map((item) => {
-    committed += item.price;
-    let verdict: Verdict;
-    if (committed <= spendable) {
-      verdict = { kind: "now" };
-    } else if (surplus > 0) {
-      const periods = Math.max(1, Math.ceil((committed - spendable) / surplus));
-      verdict = { kind: "wait", periods, date: shiftPeriod(d.period, periods).start };
-    } else {
-      verdict = { kind: "no" };
-    }
+  const verdicts = allocate(items, spendable, surplus, d.period);
+  const list = items.map((item, i) => {
+    const verdict = verdicts[i];
     const bigWant = !item.need && d.next.salary > 0 && item.price > d.next.salary * BIG_WANT_RATE;
     return { ...item, verdict, bigWant };
   });
@@ -63,4 +53,21 @@ export async function getWishlist(now = new Date()) {
     bills: d.bills,
     items: list,
   };
+}
+
+/**
+ * Funds items in list order: each is affordable now only if it fits together with everything above it,
+ * otherwise it waits for as many periods of surplus as the shortfall needs.
+ */
+export function allocate(items: { price: number }[], spendable: number, surplus: number, period: Period): Verdict[] {
+  let committed = 0;
+  return items.map((item) => {
+    committed += item.price;
+    if (committed <= spendable) return { kind: "now" };
+    if (surplus > 0) {
+      const periods = Math.max(1, Math.ceil((committed - spendable) / surplus));
+      return { kind: "wait", periods, date: shiftPeriod(period, periods).start };
+    }
+    return { kind: "no" };
+  });
 }
