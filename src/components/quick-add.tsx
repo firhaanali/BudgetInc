@@ -12,19 +12,18 @@ export function QuickAdd() {
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="card">
-      <label htmlFor="quick" className="label">Catat cepat</label>
+    <form ref={formRef} action={action}>
       <div className="flex gap-2">
         <input
-          id="quick"
           name="text"
+          aria-label="Catat cepat"
           className="field"
-          placeholder="makan siang 25rb, bensin 30rb"
+          placeholder="makan 25rb, bensin 30rb"
           autoComplete="off"
           enterKeyHint="send"
           disabled={pending}
         />
-        <button className="btn shrink-0" disabled={pending}>{pending ? "…" : "Catat"}</button>
+        <button className="btn shrink-0 px-5" disabled={pending}>{pending ? "…" : "Catat"}</button>
       </div>
       {state?.message && (
         <p className={`mt-2 text-sm ${state.ok ? "text-income" : "text-expense"}`} role="status">{state.message}</p>

@@ -7,7 +7,7 @@ import { toWibInput } from "@/lib/format";
 export default function NewTransactionPage() {
   return (
     <>
-      <PageTitle>Tambah manual</PageTitle>
+      <PageTitle>Tambah transaksi</PageTitle>
       <Suspense fallback={<PageLoading />}>
         <Form />
       </Suspense>

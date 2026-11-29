@@ -5,7 +5,7 @@ import { getTransactions, type Tx } from "@/lib/data";
 import { syncScheduled } from "@/lib/schedule";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { periodOf, shiftPeriod } from "@/lib/time";
-import { Money, PageLoading, PageTitle, TxRow } from "@/components/ui";
+import { Money, PageLoading, TxRow } from "@/components/ui";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
@@ -30,31 +30,44 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
   }
   const income = txs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
   const expense = txs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const href = (o: number) => (o === 0 ? "/transactions" : `/transactions?p=${o}`);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between">
-        <PageTitle sub={formatPeriod(period)}>Transaksi</PageTitle>
-        <Link href="/transactions/new" className="btn px-3 py-2 text-sm">+ Manual</Link>
-      </div>
+    <div className="space-y-6">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <NavArrow href={href(offset - 1)} label="Periode sebelumnya" d="M15 6l-6 6 6 6" />
+          <h1 className="text-xl font-semibold tracking-tight tabular-nums">{formatPeriod(period)}</h1>
+          <NavArrow href={offset < 0 ? href(offset + 1) : undefined} label="Periode berikutnya" d="M9 6l6 6-6 6" />
+        </div>
+        <Link href="/transactions/new" className="btn h-10 px-4 py-0 text-sm">Tambah</Link>
+      </header>
 
-      <div className="flex items-center justify-between text-sm">
-        <Link href={`/transactions?p=${offset - 1}`} className="btn-ghost px-3 py-2">← Sebelumnya</Link>
-        {offset < 0 && <Link href={offset + 1 === 0 ? "/transactions" : `/transactions?p=${offset + 1}`} className="btn-ghost px-3 py-2">Berikutnya →</Link>}
-      </div>
+      <p className="text-sm text-muted tabular-nums">
+        Masuk <Money value={income} className="text-ink" /> · Keluar <Money value={expense} className="text-ink" />
+      </p>
 
-      <div className="card grid grid-cols-2 gap-3 text-sm">
-        <div><p className="text-muted">Masuk</p><Money value={income} signed="income" className="font-medium" /></div>
-        <div><p className="text-muted">Keluar</p><Money value={expense} signed="expense" className="font-medium" /></div>
-      </div>
-
-      {txs.length === 0 && <p className="py-8 text-center text-sm text-muted">Tidak ada transaksi.</p>}
+      {txs.length === 0 && <p className="py-8 text-center text-sm text-muted">Tidak ada transaksi</p>}
       {[...groups.entries()].map(([day, list]) => (
         <section key={day}>
-          <h2 className="mb-1 px-1 text-xs font-medium text-muted">{day}</h2>
+          <h2 className="mb-2 text-sm font-medium text-muted">{day}</h2>
           <div className="card divide-y divide-line py-0">{list.map((t) => <TxRow key={t.id} tx={t} />)}</div>
         </section>
       ))}
     </div>
+  );
+}
+
+function NavArrow({ href, label, d }: { href?: string; label: string; d: string }) {
+  const icon = (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  );
+  if (!href) return <span className="flex h-9 w-9 items-center justify-center text-line">{icon}</span>;
+  return (
+    <Link href={href} aria-label={label} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors active:bg-soft">
+      {icon}
+    </Link>
   );
 }

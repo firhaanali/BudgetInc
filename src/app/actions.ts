@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { ingest } from "@/lib/ingest";
-import { SESSION_COOKIE, safeEqual, sessionToken } from "@/lib/auth";
+import { SESSION_COOKIE, isValidAccessKey, sessionCookie, sessionToken } from "@/lib/auth";
 import { requireSession } from "@/lib/session";
 import { normalizeCategory, type TxType } from "@/lib/categories";
 import { fromWibInput } from "@/lib/format";
@@ -16,41 +16,13 @@ export type FormState = { ok?: boolean; message?: string } | undefined;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const rupiah = (v: string) => Number(v.replace(/\D/g, ""));
 
-export async function login(_: FormState, form: FormData): Promise<FormState> {
-  if (!process.env.APP_PASSCODE || !process.env.SESSION_SECRET) {
-    return { message: "APP_PASSCODE dan SESSION_SECRET belum diatur di environment" };
-  }
-  // Reserve the attempt atomically before checking the passcode, so parallel requests cannot bypass the lock.
-  // From the 5th attempt on, lock for 1, 2, 4… minutes (max 24 hours).
-  const [attempt] = await sql`
-    update settings
-    set failed_logins = failed_logins + 1,
-        locked_until = case when failed_logins + 1 >= 5
-          then now() + least(power(2, least(failed_logins + 1 - 5, 11)), 1440) * interval '1 minute'
-          else null end
-    where id = 1 and (locked_until is null or locked_until <= now())
-    returning id`;
-  if (!attempt) {
-    const [lock] = await sql<{ locked_until: Date }[]>`select locked_until from settings where id = 1`;
-    return { message: `Terlalu banyak percobaan. Coba lagi setelah ${lock.locked_until.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta" })}` };
-  }
-  if (!safeEqual(str(form, "passcode"), process.env.APP_PASSCODE)) {
-    return { message: "Passcode salah" };
-  }
-  await sql`update settings set failed_logins = 0, locked_until = null where id = 1`;
-  (await cookies()).set(SESSION_COOKIE, sessionToken(), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
+export async function unlock(_: FormState, form: FormData): Promise<FormState> {
+  // Accept either the bare key or the whole access link.
+  const raw = str(form, "key");
+  const key = raw.match(/[?&]k=([^&\s]+)/)?.[1] ?? raw;
+  if (!isValidAccessKey(decodeURIComponent(key))) return { message: "Kunci tidak cocok" };
+  (await cookies()).set(SESSION_COOKIE, sessionToken(), sessionCookie);
   redirect("/");
-}
-
-export async function logout() {
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/login");
 }
 
 export async function quickAdd(_: FormState, form: FormData): Promise<FormState> {
@@ -82,7 +54,6 @@ export async function saveTransaction(_: FormState, form: FormData): Promise<For
     type,
     amount,
     category: normalizeCategory(type, str(form, "category")),
-    merchant: str(form, "merchant") || null,
     note: str(form, "note") || null,
     occurred_at: fromWibInput(occurred),
   };
@@ -126,12 +97,6 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
             ${start + "-01"}, ${end ? end + "-01" : null}, ${trackFrom})`;
   revalidatePath("/", "layout");
   return { ok: true, message: `${name} ditambahkan` };
-}
-
-export async function toggleRecurring(form: FormData) {
-  await requireSession();
-  await sql`update recurring set active = not active, track_from = now() where id = ${Number(form.get("id"))}`;
-  revalidatePath("/", "layout");
 }
 
 export async function deleteRecurring(form: FormData) {

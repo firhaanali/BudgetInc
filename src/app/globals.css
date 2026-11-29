@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light dark;
   --bg: #f5f4ef;
   --surface: #ffffff;
   --ink: #1c1b18;
@@ -43,24 +44,30 @@
   --font-mono: var(--font-geist-mono);
 }
 
+summary::-webkit-details-marker {
+  display: none;
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
 }
 
-.field {
-  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[16px] outline-none focus:border-accent;
-}
-.label {
-  @apply mb-1.5 block text-sm text-muted;
-}
-.btn {
-  @apply inline-flex items-center justify-center rounded-xl bg-accent px-4 py-3 font-medium text-accent-ink active:opacity-80 disabled:opacity-50;
-}
-.btn-ghost {
-  @apply inline-flex items-center justify-center rounded-xl border border-line px-4 py-3 font-medium active:bg-soft;
-}
-.card {
-  @apply rounded-2xl border border-line bg-surface p-4;
+@layer components {
+  .field {
+    @apply h-12 w-full rounded-xl border border-line bg-surface px-4 text-[16px] outline-none transition-colors focus:border-accent;
+  }
+  .label {
+    @apply mb-1.5 block text-sm text-muted;
+  }
+  .btn {
+    @apply inline-flex h-12 items-center justify-center rounded-xl bg-accent px-4 font-medium text-accent-ink transition-opacity active:opacity-80 disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex h-12 items-center justify-center rounded-xl border border-line px-4 font-medium transition-colors active:bg-soft;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-surface px-5 py-5;
+  }
 }

@@ -7,7 +7,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/categories";
 const KINDS = [
   { value: "installment", label: "Cicilan", category: "Cicilan" },
   { value: "subscription", label: "Langganan", category: "Langganan" },
-  { value: "bill", label: "Tagihan rutin", category: "Tempat Tinggal" },
+  { value: "bill", label: "Tagihan", category: "Tempat Tinggal" },
 ] as const;
 
 export function RecurringForm({ currentMonth }: { currentMonth: string }) {
@@ -21,8 +21,7 @@ export function RecurringForm({ currentMonth }: { currentMonth: string }) {
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="card space-y-4">
-      <h2 className="font-semibold">Tambah potongan rutin</h2>
+    <form ref={formRef} action={action} className="space-y-4 pt-4">
       <input type="hidden" name="kind" value={kind} />
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-soft p-1 text-sm">
         {KINDS.map((k) => (
@@ -42,11 +41,11 @@ export function RecurringForm({ currentMonth }: { currentMonth: string }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label" htmlFor="r-amount">Nominal (Rp)</label>
+          <label className="label" htmlFor="r-amount">Nominal</label>
           <input id="r-amount" name="amount" inputMode="numeric" className="field tabular-nums" required />
         </div>
         <div>
-          <label className="label" htmlFor="r-day">Tanggal potong</label>
+          <label className="label" htmlFor="r-day">Tanggal</label>
           <input id="r-day" name="day_of_month" type="number" min={1} max={31} className="field" required />
         </div>
       </div>
@@ -62,13 +61,13 @@ export function RecurringForm({ currentMonth }: { currentMonth: string }) {
           <input id="r-start" name="start_month" type="month" className="field" defaultValue={currentMonth} required />
         </div>
         <div>
-          <label className="label" htmlFor="r-end">{kind === "installment" ? "Cicilan terakhir" : "Berakhir (opsional)"}</label>
+          <label className="label" htmlFor="r-end">{kind === "installment" ? "Cicilan terakhir" : "Berakhir"}</label>
           <input id="r-end" name="end_month" type="month" className="field" required={kind === "installment"} />
         </div>
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="include_current" className="mt-1 accent-[var(--accent)]" defaultChecked />
-        <span>Kalau periode ini sudah terpotong, catat juga sekarang</span>
+        <span>Sudah terpotong periode ini, catat sekarang</span>
       </label>
       {state?.message && <p className={`text-sm ${state.ok ? "text-income" : "text-expense"}`}>{state.message}</p>}
       <button className="btn w-full" disabled={pending}>{pending ? "Menyimpan…" : "Tambah"}</button>

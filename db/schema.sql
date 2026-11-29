@@ -5,8 +5,8 @@ create table if not exists settings (
   created_at timestamptz not null default now()
 );
 insert into settings (id) values (1) on conflict do nothing;
-alter table settings add column if not exists failed_logins int not null default 0;
-alter table settings add column if not exists locked_until timestamptz;
+alter table settings drop column if exists failed_logins;
+alter table settings drop column if exists locked_until;
 
 create table if not exists recurring (
   id serial primary key,

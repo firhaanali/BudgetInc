@@ -100,10 +100,15 @@ export async function getDashboard(now = new Date()) {
   const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end);
   const savingsNext = settings.salary_amount - fixedNext - variableNext;
 
-  const upcoming = recs
-    .map((r) => ({ r, due: nextDue(r, now) }))
-    .filter((x): x is { r: Recurring; due: Date } => x.due !== null && daysBetween(now, x.due) <= 14)
-    .sort((a, b) => a.due.getTime() - b.due.getTime());
+  // Category totals for the last 6 periods, oldest first, for the trend chart (one query).
+  const first = shiftPeriod(period, -5);
+  const history = await getTransactions({ start: first.start, end: period.start });
+  const trend = [];
+  for (let p = first; p.start < period.start; p = shiftPeriod(p, 1)) {
+    const inPeriod = history.filter((x) => x.occurred_at >= p.start && x.occurred_at < p.end);
+    trend.push({ start: p.start, categories: totals(inPeriod).categories });
+  }
+  trend.push({ start: period.start, categories: t.categories });
 
   return {
     period,
@@ -111,6 +116,8 @@ export async function getDashboard(now = new Date()) {
     balance,
     dailyPace,
     remainingDays,
+    elapsedDays,
+    totalDays,
     fixedRemaining,
     projectedEnd,
     next: {
@@ -121,27 +128,10 @@ export async function getDashboard(now = new Date()) {
       variableFromHistory: avgVariable !== null,
       savings: savingsNext,
     },
-    upcoming,
-    recent: txs.slice(0, 8),
+    trend,
+    recent: txs.slice(0, 5),
     hasSalary: settings.salary_amount > 0,
   };
-}
-
-export async function getInsights(now = new Date(), count = 6) {
-  await syncScheduled(now);
-  const current = periodOf(now);
-  const periods: { period: Period; income: number; expense: number; variable: number; categories: { name: string; amount: number }[] }[] = [];
-  for (let i = count - 1; i >= 0; i--) {
-    const p = shiftPeriod(current, -i);
-    periods.push({ period: p, ...totals(await getTransactions(p)) });
-  }
-
-  const recs = await getRecurring(true);
-  const installments = recs
-    .filter((r) => r.kind === "installment" && r.end_month)
-    .map((r) => ({ r, progress: installmentProgress(r, now)! }));
-
-  return { periods, installments, current };
 }
 
 export async function getRecurringOverview(now = new Date()) {

@@ -9,7 +9,6 @@ type Initial = {
   type: TxType;
   amount?: number;
   category?: string;
-  merchant?: string | null;
   note?: string | null;
   occurred_at: string;
 };
@@ -49,10 +48,6 @@ export function TxForm({ initial }: { initial: Initial }) {
         <div>
           <label className="label" htmlFor="note">Keterangan</label>
           <input id="note" name="note" className="field" defaultValue={initial.note ?? ""} />
-        </div>
-        <div>
-          <label className="label" htmlFor="merchant">Toko / penerima</label>
-          <input id="merchant" name="merchant" className="field" defaultValue={initial.merchant ?? ""} />
         </div>
         <div>
           <label className="label" htmlFor="occurred_at">Waktu</label>

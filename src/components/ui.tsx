@@ -1,44 +1,54 @@
 import Link from "next/link";
-import { formatDateTime, formatRp } from "@/lib/format";
+import { formatRp } from "@/lib/format";
 import type { Tx } from "@/lib/data";
 
 export function Money({ value, signed, className = "" }: { value: number; signed?: "income" | "expense"; className?: string }) {
-  const color = signed === "income" ? "text-income" : signed === "expense" ? "text-expense" : "";
-  const sign = signed === "income" ? "+" : signed === "expense" ? "−" : value < 0 ? "−" : "";
+  const color = signed === "income" ? "text-income" : "";
+  const sign = signed === "income" ? "+" : value < 0 ? "−" : "";
   return <span className={`tabular-nums ${color} ${className}`}>{sign}{formatRp(Math.abs(value))}</span>;
 }
 
-const SOURCE_LABEL: Record<Tx["source"], string> = {
-  manual: "Manual",
-  ai: "AI",
-  email: "Email bank",
-  recurring: "Otomatis",
-  salary: "Gaji",
-};
+const timeFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+const dayFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
 
-export function TxRow({ tx }: { tx: Tx }) {
+export function TxRow({ tx, showDay }: { tx: Tx; showDay?: boolean }) {
   return (
-    <Link href={`/transactions/${tx.id}`} className="flex items-center justify-between gap-3 py-3 active:opacity-70">
+    <Link href={`/transactions/${tx.id}`} className="flex h-14 items-center justify-between gap-3 transition-colors active:bg-soft">
       <div className="min-w-0">
-        <p className="truncate font-medium">{tx.note || tx.merchant || tx.category}</p>
+        <p className="truncate">{tx.note || tx.merchant || tx.category}</p>
         <p className="truncate text-xs text-muted">
-          {tx.category} · {formatDateTime(tx.occurred_at)} · {SOURCE_LABEL[tx.source]}
+          {tx.category} · {showDay ? dayFmt.format(tx.occurred_at) : timeFmt.format(tx.occurred_at)}
         </p>
       </div>
-      <Money value={tx.amount} signed={tx.type} className="shrink-0 font-medium" />
+      <Money value={tx.amount} signed={tx.type} className="shrink-0" />
     </Link>
   );
 }
 
-export function PageTitle({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
+export function PageTitle({ children, sub, action }: { children: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <header className="mb-5">
-      <h1 className="text-2xl font-semibold tracking-tight">{children}</h1>
-      {sub && <p className="mt-0.5 text-sm text-muted">{sub}</p>}
+    <header className="mb-6 flex items-end justify-between gap-4">
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">{children}</h1>
+        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+      </div>
+      {action}
     </header>
   );
 }
 
+export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-2 flex items-baseline justify-between">
+        <h2 className="text-sm font-medium text-muted">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function PageLoading() {
-  return <p className="py-10 text-center text-sm text-muted">Memuat…</p>;
+  return <p className="py-12 text-center text-sm text-muted">Memuat…</p>;
 }
