@@ -7,7 +7,7 @@ import { sql } from "@/lib/db";
 import { ingest } from "@/lib/ingest";
 import { SESSION_COOKIE, isValidAccessKey, sessionCookie, sessionToken } from "@/lib/auth";
 import { requireSession } from "@/lib/session";
-import { normalizeCategory, type TxType } from "@/lib/categories";
+import { ACCOUNTS, normalizeAccount, normalizeCategory, type TxType } from "@/lib/categories";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
 
@@ -34,7 +34,8 @@ export async function quickAdd(_: FormState, form: FormData): Promise<FormState>
     revalidatePath("/", "layout");
     if (r.created.length === 0) return { message: "AI tidak menemukan nominal. Coba tulis seperti: bensin 30rb" };
     const list = r.created.map((t) => `${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}`).join(", ");
-    return { ok: true, message: `Tercatat: ${list}` };
+    const review = r.created.some((t) => t.needs_review) ? ". Lengkapi tempat dan sumber dananya di bawah" : "";
+    return { ok: true, message: `Tercatat: ${list}${review}` };
   } catch (err) {
     console.error("quickAdd failed", err);
     return { message: "AI sedang tidak bisa dihubungi. Coba lagi atau tambah manual." };
@@ -55,6 +56,9 @@ export async function saveTransaction(_: FormState, form: FormData): Promise<For
     amount,
     category: normalizeCategory(type, str(form, "category")),
     note: str(form, "note") || null,
+    merchant: str(form, "merchant") || null,
+    account: normalizeAccount(str(form, "account")),
+    needs_review: false,
     occurred_at: fromWibInput(occurred),
   };
   if (id) {
@@ -91,10 +95,11 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
   const now = new Date();
   // Optionally count a debit that already happened this period so the current budget is accurate.
   const trackFrom = form.get("include_current") === "on" ? periodOf(now).start : now;
+  const account = normalizeAccount(str(form, "account")) ?? ACCOUNTS[0];
   await sql`
-    insert into recurring (name, kind, amount, category, day_of_month, start_month, end_month, track_from)
+    insert into recurring (name, kind, amount, category, day_of_month, start_month, end_month, account, track_from)
     values (${name}, ${kind}, ${amount}, ${normalizeCategory("expense", str(form, "category"))}, ${day},
-            ${start + "-01"}, ${end ? end + "-01" : null}, ${trackFrom})`;
+            ${start + "-01"}, ${end ? end + "-01" : null}, ${account}, ${trackFrom})`;
   revalidatePath("/", "layout");
   return { ok: true, message: `${name} ditambahkan` };
 }

@@ -10,6 +10,8 @@ export type Tx = {
   category: string;
   merchant: string | null;
   note: string | null;
+  account: string | null;
+  needs_review: boolean;
   source: "manual" | "ai" | "email" | "recurring" | "salary";
   occurred_at: Date;
   recurring_id: number | null;
@@ -23,7 +25,7 @@ export async function getSettings() {
 
 export async function getTransactions(p: Period): Promise<Tx[]> {
   return sql<Tx[]>`
-    select id, type, amount, category, merchant, note, source, occurred_at, recurring_id
+    select id, type, amount, category, merchant, note, account, needs_review, source, occurred_at, recurring_id
     from transactions
     where occurred_at >= ${p.start} and occurred_at < ${p.end}
     order by occurred_at desc, id desc`;
@@ -31,7 +33,7 @@ export async function getTransactions(p: Period): Promise<Tx[]> {
 
 export async function getTransaction(id: number): Promise<Tx | undefined> {
   const [t] = await sql<Tx[]>`
-    select id, type, amount, category, merchant, note, source, occurred_at, recurring_id
+    select id, type, amount, category, merchant, note, account, needs_review, source, occurred_at, recurring_id
     from transactions where id = ${id}`;
   return t;
 }
@@ -132,6 +134,14 @@ export async function getDashboard(now = new Date()) {
     recent: txs.slice(0, 5),
     hasSalary: settings.salary_amount > 0,
   };
+}
+
+export async function getNeedsReview(): Promise<Tx[]> {
+  return sql<Tx[]>`
+    select id, type, amount, category, merchant, note, account, needs_review, source, occurred_at, recurring_id
+    from transactions where needs_review
+    order by occurred_at desc, id desc
+    limit 20`;
 }
 
 export async function getRecurringOverview(now = new Date()) {

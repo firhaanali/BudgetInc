@@ -36,3 +36,9 @@ create table if not exists transactions (
   created_at timestamptz not null default now()
 );
 create index if not exists transactions_occurred_at_idx on transactions (occurred_at desc);
+
+alter table transactions add column if not exists account text;
+alter table transactions add column if not exists needs_review boolean not null default false;
+alter table recurring add column if not exists account text not null default 'Rekening Payroll';
+update transactions set account = 'Rekening Payroll' where account is null and source in ('salary', 'recurring');
+create index if not exists transactions_needs_review_idx on transactions (occurred_at desc) where needs_review;

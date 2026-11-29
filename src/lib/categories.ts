@@ -25,3 +25,9 @@ export function normalizeCategory(type: TxType, category: unknown): string {
       ? "Pemasukan Lain"
       : "Lainnya";
 }
+
+export const ACCOUNTS = ["Rekening Payroll", "OCTO Pay", "Cash"] as const;
+
+export function normalizeAccount(account: unknown): string | null {
+  return typeof account === "string" && (ACCOUNTS as readonly string[]).includes(account) ? account : null;
+}

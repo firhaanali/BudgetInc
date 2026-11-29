@@ -15,9 +15,13 @@ export function TxRow({ tx, showDay }: { tx: Tx; showDay?: boolean }) {
   return (
     <Link href={`/transactions/${tx.id}`} className="flex h-14 items-center justify-between gap-3 transition-colors active:bg-soft">
       <div className="min-w-0">
-        <p className="truncate">{tx.note || tx.merchant || tx.category}</p>
+        <p className="truncate">
+          {tx.note || tx.category}
+          {tx.merchant && <span className="text-muted"> · {tx.merchant}</span>}
+        </p>
         <p className="truncate text-xs text-muted">
-          {tx.category} · {showDay ? dayFmt.format(tx.occurred_at) : timeFmt.format(tx.occurred_at)}
+          {[tx.category, tx.account, showDay ? dayFmt.format(tx.occurred_at) : timeFmt.format(tx.occurred_at)].filter(Boolean).join(" · ")}
+          {tx.needs_review && <span className="text-accent"> · lengkapi</span>}
         </p>
       </div>
       <Money value={tx.amount} signed={tx.type} className="shrink-0" />

@@ -5,7 +5,7 @@ import { cleanEmail, parseWithAI } from "./ai";
 import { syncScheduled } from "./schedule";
 
 export type IngestResult = {
-  created: { id: number; type: string; amount: number; category: string; note: string | null }[];
+  created: { id: number; type: string; amount: number; category: string; note: string | null; needs_review: boolean }[];
   skipped: { amount: number; reason: string }[];
   duplicate?: boolean;
 };
@@ -44,11 +44,15 @@ export async function ingest(input: string, source: "ai" | "email", now = new Da
         continue;
       }
     }
+    const account = p.account ?? (source === "email" ? "Rekening Payroll" : null);
+    // Quick notes like "makan 25rb" are saved right away and flagged so the place and account can be filled in later.
+    const needsReview = !account || (p.type === "expense" && !p.merchant);
     const [row] = await sql<IngestResult["created"]>`
-      insert into transactions (type, amount, category, merchant, note, source, occurred_at, dedupe_key)
-      values (${p.type}, ${p.amount}, ${p.category}, ${p.merchant}, ${p.note}, ${source}, ${at}, ${emailKey ? `${emailKey}:${i}` : null})
+      insert into transactions (type, amount, category, merchant, note, account, needs_review, source, occurred_at, dedupe_key)
+      values (${p.type}, ${p.amount}, ${p.category}, ${p.merchant}, ${p.note}, ${account}, ${needsReview},
+              ${source}, ${at}, ${emailKey ? `${emailKey}:${i}` : null})
       on conflict (dedupe_key) do nothing
-      returning id, type, amount, category, note`;
+      returning id, type, amount, category, note, needs_review`;
     if (row) result.created.push(row);
   }
   return result;

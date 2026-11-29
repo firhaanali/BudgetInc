@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { deleteTransaction, saveTransaction } from "@/app/actions";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type TxType } from "@/lib/categories";
+import { ACCOUNTS, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type TxType } from "@/lib/categories";
 
 type Initial = {
   id?: number;
@@ -10,6 +10,8 @@ type Initial = {
   amount?: number;
   category?: string;
   note?: string | null;
+  merchant?: string | null;
+  account?: string | null;
   occurred_at: string;
 };
 
@@ -46,8 +48,25 @@ export function TxForm({ initial }: { initial: Initial }) {
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="note">Keterangan</label>
-          <input id="note" name="note" className="field" defaultValue={initial.note ?? ""} />
+          <label className="label" htmlFor="note">Untuk apa</label>
+          <input id="note" name="note" className="field" placeholder="Makan siang" defaultValue={initial.note ?? ""} />
+        </div>
+        <div>
+          <label className="label" htmlFor="merchant">{type === "income" ? "Dari" : "Di mana"}</label>
+          <input id="merchant" name="merchant" className="field" placeholder={type === "income" ? "Kantor" : "Warteg Bahari"} defaultValue={initial.merchant ?? ""} />
+        </div>
+        <div>
+          <span className="label">{type === "income" ? "Masuk ke" : "Sumber dana"}</span>
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-soft p-1 text-sm">
+            {ACCOUNTS.map((a) => (
+              <label key={a} className="cursor-pointer">
+                <input type="radio" name="account" value={a} defaultChecked={initial.account === a} className="peer sr-only" />
+                <span className="block rounded-lg py-2 text-center text-muted peer-checked:bg-surface peer-checked:font-medium peer-checked:text-ink peer-checked:shadow-sm">
+                  {a === "Rekening Payroll" ? "Payroll" : a}
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
         <div>
           <label className="label" htmlFor="occurred_at">Waktu</label>

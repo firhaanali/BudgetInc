@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { saveRecurring } from "@/app/actions";
-import { EXPENSE_CATEGORIES } from "@/lib/categories";
+import { ACCOUNTS, EXPENSE_CATEGORIES } from "@/lib/categories";
 
 const KINDS = [
   { value: "installment", label: "Cicilan", category: "Cicilan" },
@@ -49,11 +49,19 @@ export function RecurringForm({ currentMonth }: { currentMonth: string }) {
           <input id="r-day" name="day_of_month" type="number" min={1} max={31} className="field" required />
         </div>
       </div>
-      <div>
-        <label className="label" htmlFor="r-cat">Kategori</label>
-        <select id="r-cat" name="category" className="field" defaultValue={defaultCategory} key={kind}>
-          {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label" htmlFor="r-cat">Kategori</label>
+          <select id="r-cat" name="category" className="field" defaultValue={defaultCategory} key={kind}>
+            {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="r-acc">Dipotong dari</label>
+          <select id="r-acc" name="account" className="field" defaultValue={ACCOUNTS[0]}>
+            {ACCOUNTS.map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>

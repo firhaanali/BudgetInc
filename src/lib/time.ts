@@ -1,3 +1,5 @@
+import { HOLIDAYS } from "./holidays";
+
 // All calendar logic runs in WIB (UTC+7, no DST).
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,10 +26,12 @@ export function daysInMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 }
 
-/** Salary day: the 25th at 02:00 WIB, moved back to Friday when it falls on a weekend. */
+const isDayOff = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6 || HOLIDAYS.has(d.toISOString().slice(0, 10));
+
+/** Salary day: the 25th at 02:00 WIB, moved back to the last working day before a weekend or holiday. */
 export function payday(year: number, month: number): Date {
   const d = new Date(Date.UTC(year, month, 25));
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+  while (isDayOff(d)) d.setUTCDate(d.getUTCDate() - 1);
   return wibDate(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 2);
 }
 

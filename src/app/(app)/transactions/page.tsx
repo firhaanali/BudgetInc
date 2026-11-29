@@ -30,6 +30,10 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
   }
   const income = txs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
   const expense = txs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const byAccount = new Map<string, number>();
+  for (const t of txs) {
+    if (t.type === "expense") byAccount.set(t.account ?? "Belum diisi", (byAccount.get(t.account ?? "Belum diisi") ?? 0) + t.amount);
+  }
   const href = (o: number) => (o === 0 ? "/transactions" : `/transactions?p=${o}`);
 
   return (
@@ -43,9 +47,16 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
         <Link href="/transactions/new" className="btn h-10 px-4 py-0 text-sm">Tambah</Link>
       </header>
 
-      <p className="text-sm text-muted tabular-nums">
-        Masuk <Money value={income} className="text-ink" /> · Keluar <Money value={expense} className="text-ink" />
-      </p>
+      <div className="space-y-1 text-sm text-muted tabular-nums">
+        <p>Masuk <Money value={income} className="text-ink" /> · Keluar <Money value={expense} className="text-ink" /></p>
+        {byAccount.size > 0 && (
+          <p className="text-xs">
+            {[...byAccount.entries()].map(([a, v], i) => (
+              <span key={a}>{i > 0 && " · "}{a === "Rekening Payroll" ? "Payroll" : a} <Money value={v} /></span>
+            ))}
+          </p>
+        )}
+      </div>
 
       {txs.length === 0 && <p className="py-8 text-center text-sm text-muted">Tidak ada transaksi</p>}
       {[...groups.entries()].map(([day, list]) => (

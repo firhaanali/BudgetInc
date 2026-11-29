@@ -42,5 +42,6 @@ function summarize(r: Awaited<ReturnType<typeof ingest>>) {
   const rp = (n: number) => "Rp" + n.toLocaleString("id-ID");
   const parts = r.created.map((t) => `${t.type === "income" ? "+" : "-"}${rp(t.amount)} ${t.note ?? t.category}`);
   if (r.skipped.length) parts.push(`${r.skipped.length} dilewati (sudah tercatat)`);
-  return "Tercatat: " + parts.join(", ");
+  const review = r.created.some((t) => t.needs_review) ? ". Lengkapi tempat dan sumber dana di app" : "";
+  return "Tercatat: " + parts.join(", ") + review;
 }

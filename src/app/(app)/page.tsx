@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getDashboard } from "@/lib/data";
+import { getDashboard, getNeedsReview } from "@/lib/data";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { QuickAdd } from "@/components/quick-add";
@@ -16,7 +16,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 
 async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   await connection();
-  const [d, sp] = await Promise.all([getDashboard(), searchParams]);
+  const [d, review, sp] = await Promise.all([getDashboard(), getNeedsReview(), searchParams]);
 
   const day = Math.min(Math.ceil(d.elapsedDays), Math.round(d.totalDays));
   const used = d.income > 0 ? Math.min(1, d.expense / d.income) : 0;
@@ -64,6 +64,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
       </header>
 
       <QuickAdd />
+
+      {review.length > 0 && (
+        <Section title="Perlu dilengkapi">
+          <div className="card divide-y divide-line py-0">{review.map((t) => <TxRow key={t.id} tx={t} showDay />)}</div>
+        </Section>
+      )}
 
       <Section title="Perkiraan">
         <div className="card divide-y divide-line py-0">

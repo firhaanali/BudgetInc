@@ -12,13 +12,14 @@ export type Recurring = {
   start_month: string; // YYYY-MM-DD
   end_month: string | null;
   active: boolean;
+  account: string;
   track_from: Date;
 };
 
 export async function getRecurring(onlyActive = false): Promise<Recurring[]> {
   return sql<Recurring[]>`
     select id, name, kind, amount, category, day_of_month,
-           start_month::text as start_month, end_month::text as end_month, active, track_from
+           start_month::text as start_month, end_month::text as end_month, active, account, track_from
     from recurring
     ${onlyActive ? sql`where active` : sql``}
     order by active desc, day_of_month, id`;
@@ -88,6 +89,7 @@ export async function syncScheduled(now = new Date()) {
         category: "Gaji",
         merchant: null,
         note: "Gaji bulanan",
+        account: "Rekening Payroll",
         source: "salary",
         occurred_at: pay,
         recurring_id: null,
@@ -106,6 +108,7 @@ export async function syncScheduled(now = new Date()) {
         category: r.category,
         merchant: null,
         note: r.name,
+        account: r.account,
         source: "recurring",
         occurred_at: due,
         recurring_id: r.id,
@@ -116,6 +119,6 @@ export async function syncScheduled(now = new Date()) {
 
   if (rows.length === 0) return;
   await sql`
-    insert into transactions ${sql(rows, "type", "amount", "category", "merchant", "note", "source", "occurred_at", "recurring_id", "dedupe_key")}
+    insert into transactions ${sql(rows, "type", "amount", "category", "merchant", "note", "account", "source", "occurred_at", "recurring_id", "dedupe_key")}
     on conflict (dedupe_key) do nothing`;
 }
