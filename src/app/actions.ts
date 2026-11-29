@@ -223,9 +223,18 @@ export async function updateRecurring(_: FormState, form: FormData): Promise<For
   return { ok: true, message: "Tersimpan" };
 }
 
+const PUSH_HOSTS = [".push.apple.com", "fcm.googleapis.com", "updates.push.services.mozilla.com", ".notify.windows.com"];
+
 export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
   await requireSession();
-  if (!/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error("Invalid subscription");
+  // The server later POSTs to this URL, so accept only real push services (no arbitrary or internal hosts).
+  let host = "";
+  try {
+    const url = new URL(sub.endpoint);
+    if (url.protocol === "https:" && !url.port) host = url.hostname;
+  } catch {}
+  const allowed = PUSH_HOSTS.some((h) => (h.startsWith(".") ? host.endsWith(h) : host === h));
+  if (!allowed || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error("Invalid subscription");
   await sql`
     insert into push_subscriptions (endpoint, p256dh, auth) values (${sub.endpoint}, ${sub.keys.p256dh}, ${sub.keys.auth})
     on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth`;
