@@ -123,7 +123,6 @@ export async function getDashboard(now = new Date()) {
   const elapsedDays = Math.max(1, daysBetween(period.start, now));
   const remainingDays = Math.max(0, totalDays - elapsedDays);
   const everyday = txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0);
-  const oneOff = t.variable - everyday;
   const dailyPace = everyday / elapsedDays;
   const fixedRemaining = fixedDue(recs, now, period.end) + creditDue(bills, creditRecs, now, now, period.end);
   const balance = t.income - t.expense - t.invested;
@@ -131,8 +130,9 @@ export async function getDashboard(now = new Date()) {
   const next = shiftPeriod(period, 1);
   const fixedNext = fixedDue(recs, next.start, next.end) + creditDue(bills, creditRecs, now, next.start, next.end);
   const avgVariable = await averageVariable(period);
-  // Without full past periods, assume this period's one-off spending repeats next period.
-  const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end) + oneOff;
+  // Without full past periods only everyday spending is projected; big one-off purchases are not assumed to repeat.
+  // Spending that does repeat every month belongs in recurring debits.
+  const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end);
   const savingsNext = settings.salary_amount - fixedNext - variableNext;
 
   return {
