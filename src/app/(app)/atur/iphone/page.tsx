@@ -38,10 +38,11 @@ async function Content() {
       <Section title="Widget saldo">
         <div className="card space-y-3 text-sm">
           <Step n={1}>Pasang app Scriptable dari App Store (gratis)</Step>
-          <Step n={2}>Buat script baru, tempel script di bawah, jalankan sekali lalu isi Authorization</Step>
+          <Step n={2}>Buat script baru, tempel script di bawah, jalankan sekali lalu isi token widget</Step>
           <Step n={3}>Tambah widget Scriptable di layar utama, pilih script ini</Step>
-          <div className="rounded-xl bg-soft px-3">
+          <div className="divide-y divide-line rounded-xl bg-soft px-3">
             <CopyField label="Script widget" value={widgetScript(origin)} />
+            <CopyField label="Token widget (hanya baca)" value={process.env.SUMMARY_TOKEN ?? ""} secret />
           </div>
         </div>
       </Section>

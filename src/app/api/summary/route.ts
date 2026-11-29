@@ -5,12 +5,14 @@ import { getNeedsReview } from "@/lib/data";
 
 /**
  * Read-only money summary for the home screen widget (Scriptable).
- * Header: Authorization: Bearer <INGEST_TOKEN>
+ * Header: Authorization: Bearer <SUMMARY_TOKEN>, a read-only token separate from the one that records transactions.
  */
 export async function GET(request: Request) {
   await connection();
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!safeEqual(token, process.env.INGEST_TOKEN)) {
+  const expected = process.env.SUMMARY_TOKEN;
+  // Fail closed when the token is missing or too short to resist guessing.
+  if (!expected || expected.length < 32 || !safeEqual(token, expected)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

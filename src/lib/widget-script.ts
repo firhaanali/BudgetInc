@@ -23,8 +23,8 @@ async function token() {
   if (Keychain.contains(KEY)) return Keychain.get(KEY);
   if (config.runsInWidget) return null;
   const a = new Alert();
-  a.title = "Token BudgetInc";
-  a.message = "Salin dari BudgetInc: Atur, iPhone, Authorization";
+  a.title = "Token widget BudgetInc";
+  a.message = "Salin dari BudgetInc: Atur, iPhone, Token widget";
   a.addTextField("Bearer ...");
   a.addAction("Simpan");
   await a.present();
