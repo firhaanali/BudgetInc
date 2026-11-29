@@ -106,7 +106,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         <div className="card divide-y divide-line py-0">
           <Estimate label="Akhir periode ini" value={d.projectedEnd} />
           {d.hasSalary ? (
-            <Estimate label="Tabungan periode depan" value={d.next.savings} note="Gaji − potongan rutin − rata-rata harian" />
+            <Estimate label="Tabungan periode depan" value={d.next.savings} note="Gaji − potongan rutin − perkiraan belanja" />
           ) : (
             <Link href="/otomatis" className="flex h-14 items-center justify-between text-sm">
               <span>Tabungan periode depan</span>

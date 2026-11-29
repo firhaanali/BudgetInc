@@ -91,6 +91,16 @@ async function averageVariable(current: Period): Promise<number | null> {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
 
+// Bills, installments and big purchases happen once a period; only small everyday spending scales with days.
+const ONE_OFF_CATEGORIES = new Set(["Cicilan", "Tagihan", "Tempat Tinggal", "Langganan", "Transfer Keluar"]);
+const ONE_OFF_MIN_AMOUNT = 250_000;
+const isEveryday = (t: Tx) =>
+  t.type === "expense" &&
+  t.source !== "recurring" &&
+  t.category !== INVESTMENT &&
+  !ONE_OFF_CATEGORIES.has(t.category) &&
+  t.amount < ONE_OFF_MIN_AMOUNT;
+
 export async function getDashboard(now = new Date()) {
   await syncScheduled(now);
   const period = periodOf(now);
@@ -100,7 +110,9 @@ export async function getDashboard(now = new Date()) {
   const totalDays = daysBetween(period.start, period.end);
   const elapsedDays = Math.max(1, daysBetween(period.start, now));
   const remainingDays = Math.max(0, totalDays - elapsedDays);
-  const dailyPace = t.variable / elapsedDays;
+  const everyday = txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0);
+  const oneOff = t.variable - everyday;
+  const dailyPace = everyday / elapsedDays;
   const fixedRemaining = fixedDue(recs, now, period.end);
   const balance = t.income - t.expense - t.invested;
   const projectedEnd = balance - fixedRemaining - dailyPace * remainingDays;
@@ -108,7 +120,8 @@ export async function getDashboard(now = new Date()) {
   const next = shiftPeriod(period, 1);
   const fixedNext = fixedDue(recs, next.start, next.end);
   const avgVariable = await averageVariable(period);
-  const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end);
+  // Without full past periods, assume this period's one-off spending repeats next period.
+  const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end) + oneOff;
   const savingsNext = settings.salary_amount - fixedNext - variableNext;
 
   // Category totals for the last 6 periods, oldest first, for the trend chart (one query).
