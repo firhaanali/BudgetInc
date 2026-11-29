@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getInsights } from "@/lib/insights";
-import { formatDate, formatPeriod, formatRp } from "@/lib/format";
+import { formatDate, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
+import { PeriodHeader } from "@/components/period-header";
 
 export default function AnalisisPage({ searchParams }: PageProps<"/analisis">) {
   return (
@@ -42,15 +43,11 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   if (d.variableTop && d.variableTop.name !== top?.name) {
     notes.push(`Di luar cicilan dan tagihan, paling banyak untuk ${d.variableTop.name} (${formatRp(d.variableTop.amount)})`);
   }
-  if (d.food.count > 0) {
-    let line = `Makan rata-rata ${formatRp(d.food.perDay)} per hari, ${formatRp(d.food.perMeal)} sekali beli`;
-    if (d.food.pastPerDay) {
-      const diff = pct(d.food.perDay, d.food.pastPerDay);
-      if (Math.abs(diff) >= 5) line += `, ${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)}% dari periode sebelumnya`;
-    }
-    notes.push(line);
-    if (d.food.projected) notes.push(`Kalau begini terus, makan habis sekitar ${formatRp(d.food.projected)} periode ini`);
+  if (d.food.count > 0 && d.food.pastPerDay) {
+    const diff = pct(d.food.perDay, d.food.pastPerDay);
+    if (Math.abs(diff) >= 5) notes.push(`Makan per hari ${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)}% dari periode sebelumnya`);
   }
+  if (d.food.projected) notes.push(`Kalau begini terus, makan habis sekitar ${formatRp(d.food.projected)} periode ini`);
   if (d.peakDay) notes.push(`Paling boros di hari ${d.peakDay.name}`);
   if (d.pastAverage && !d.running) {
     const diff = pct(d.total, d.pastAverage);
@@ -59,11 +56,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
 
   return (
     <div className="space-y-8">
-      <header className="flex items-center gap-1">
-        <NavArrow href={href(offset - 1)} label="Periode sebelumnya" d="M15 6l-6 6 6 6" />
-        <h1 className="text-xl font-semibold tracking-tight tabular-nums">{formatPeriod(d.period)}</h1>
-        <NavArrow href={offset < 0 ? href(offset + 1) : undefined} label="Periode berikutnya" d="M9 6l6 6-6 6" />
-      </header>
+      <PeriodHeader period={d.period} offset={offset} view="analisis" now={new Date()} />
 
       <div>
         <p className="text-sm text-muted">Pengeluaran{d.running ? ` ${Math.ceil(d.days)} hari pertama` : ""}</p>
@@ -159,19 +152,5 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
       <dt className="text-muted">{label}</dt>
       <dd className="mt-0.5 text-base">{value}</dd>
     </div>
-  );
-}
-
-function NavArrow({ href, label, d }: { href?: string; label: string; d: string }) {
-  const icon = (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} />
-    </svg>
-  );
-  if (!href) return <span className="flex h-9 w-9 items-center justify-center text-line">{icon}</span>;
-  return (
-    <Link href={href} aria-label={label} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors active:bg-soft">
-      {icon}
-    </Link>
   );
 }

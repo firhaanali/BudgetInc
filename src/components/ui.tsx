@@ -44,15 +44,9 @@ export function TxRow({ tx, showDay }: { tx: Tx; showDay?: boolean }) {
   );
 }
 
-export function PageTitle({ children, sub, action }: { children: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode }) {
+export function PageTitle({ children }: { children: React.ReactNode }) {
   return (
-    <header className="mb-6 flex items-end justify-between gap-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{children}</h1>
-        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
-      </div>
-      {action}
-    </header>
+    <h1 className="mb-6 text-xl font-semibold tracking-tight">{children}</h1>
   );
 }
 

@@ -13,13 +13,6 @@ const dateFmt = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
 });
-const dateTimeFmt = new Intl.DateTimeFormat("id-ID", {
-  timeZone: "Asia/Jakarta",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 const monthFmt = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
   month: "long",
@@ -27,7 +20,6 @@ const monthFmt = new Intl.DateTimeFormat("id-ID", {
 });
 
 export const formatDate = (d: Date) => dateFmt.format(d);
-export const formatDateTime = (d: Date) => dateTimeFmt.format(d);
 export const formatMonth = (d: Date) => monthFmt.format(d);
 
 /** Value for <input type="datetime-local"> in WIB. */

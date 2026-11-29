@@ -28,7 +28,9 @@ export async function getWishlist(now = new Date()) {
   const known = balances.filter((b) => b.balance !== null);
   const money = known.length ? known.reduce((s, b) => s + b.balance!, 0) : d.balance;
   const cushion = Math.round(d.next.salary * CUSHION_RATE);
-  const spendable = Math.round(money - d.fixedRemaining - d.dailyPace * d.remainingDays - cushion);
+  // Same projection as the dashboard, but starting from real account balances once they are entered.
+  const projectedEnd = Math.round(money - d.fixedRemaining - d.dailyPace * d.remainingDays);
+  const spendable = projectedEnd - cushion;
   const surplus = d.hasSalary ? d.next.savings : 0;
 
   // Running total of everything above it in the list, so items are funded in order.
@@ -48,5 +50,14 @@ export async function getWishlist(now = new Date()) {
     return { ...item, verdict, bigWant };
   });
 
-  return { spendable, money, usesBalances: known.length > 0, cushion, surplus, nextPayday: d.period.end, items: list };
+  return {
+    spendable,
+    usesBalances: known.length > 0,
+    cushion,
+    nextPayday: d.period.end,
+    projectedEnd,
+    nextSavings: d.next.savings,
+    hasSalary: d.hasSalary,
+    items: list,
+  };
 }

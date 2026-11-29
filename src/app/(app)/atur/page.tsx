@@ -10,10 +10,10 @@ import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
 import { RecurringForm } from "@/components/recurring-form";
 import { AccountsEditor, CopyField, DeleteRecurringButton, SalaryForm } from "@/components/client-bits";
 
-export default function OtomatisPage() {
+export default function AturPage() {
   return (
     <>
-      <PageTitle>Otomatis</PageTitle>
+      <PageTitle>Atur</PageTitle>
       <Suspense fallback={<PageLoading />}>
         <Content />
       </Suspense>
@@ -36,6 +36,10 @@ async function Content() {
 
   return (
     <div className="space-y-8">
+      <Section title="Rekening" id="rekening">
+        <AccountsEditor accounts={balances} />
+      </Section>
+
       <Section title="Gaji">
         <SalaryForm salary={settings.salary_amount} />
         <p className="mt-2 text-xs text-muted">
@@ -77,20 +81,13 @@ async function Content() {
         </div>
       </Section>
 
-      <Section title="Rekening" id="rekening">
-        <AccountsEditor accounts={balances} />
-      </Section>
-
-      <Section title="Catat otomatis dari email bank">
+      <Section title="Catat dari email bank">
         <div className="card space-y-4 text-sm">
-          <p className="text-muted">
-            iPhone tidak mengizinkan app lain membaca notifikasi OCTO. Jalannya lewat email: setiap transaksi, CIMB mengirim
-            email, lalu Shortcuts meneruskannya ke sini dan AI mencatatnya.
-          </p>
-          <Step n={1}>Di OCTO Mobile, aktifkan notifikasi transaksi via email. Pastikan email itu masuk di app Mail iPhone.</Step>
-          <Step n={2}>Shortcuts → Automation → baru → Email. Pengirim: alamat email CIMB Niaga. Pilih Run Immediately.</Step>
+          <p className="text-muted">iPhone tidak mengizinkan app membaca notifikasi OCTO, jadi transaksi dibaca dari email CIMB lewat Shortcuts.</p>
+          <Step n={1}>Aktifkan notifikasi email di OCTO Mobile dan pastikan emailnya masuk ke app Mail.</Step>
+          <Step n={2}>Shortcuts → Automation → Email, pengirim CIMB Niaga, Run Immediately.</Step>
           <Step n={3}>
-            Tambah aksi Get Contents of URL. Method POST, Request Body JSON dengan kunci <code>email</code> berisi Shortcut Input.
+            Aksi Get Contents of URL, POST, JSON <code>email</code> = Shortcut Input.
             <div className="mt-2 divide-y divide-line rounded-xl border border-line px-3">
               <CopyField label="URL" value={`${origin}/api/ingest`} />
               <CopyField label="Header Authorization" value={`Bearer ${process.env.INGEST_TOKEN ?? ""}`} secret />

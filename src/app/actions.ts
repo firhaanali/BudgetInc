@@ -165,18 +165,18 @@ export async function addWish(_: FormState, form: FormData): Promise<FormState> 
   const price = rupiah(str(form, "price"));
   if (!name || !price) return { message: "Nama dan harga wajib diisi" };
   await sql`insert into wishlist (name, price, need) values (${name}, ${price}, ${form.get("need") === "on"})`;
-  revalidatePath("/wishlist");
+  revalidatePath("/rencana");
   return { ok: true, message: `${name} ditambahkan` };
 }
 
 export async function markWishBought(form: FormData) {
   await requireSession();
   await sql`update wishlist set bought_at = now() where id = ${Number(form.get("id"))}`;
-  revalidatePath("/wishlist");
+  revalidatePath("/rencana");
 }
 
 export async function deleteWish(form: FormData) {
   await requireSession();
   await sql`delete from wishlist where id = ${Number(form.get("id"))}`;
-  revalidatePath("/wishlist");
+  revalidatePath("/rencana");
 }

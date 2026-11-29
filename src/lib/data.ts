@@ -115,7 +115,6 @@ export async function getDashboard(now = new Date()) {
   const dailyPace = everyday / elapsedDays;
   const fixedRemaining = fixedDue(recs, now, period.end);
   const balance = t.income - t.expense - t.invested;
-  const projectedEnd = balance - fixedRemaining - dailyPace * remainingDays;
 
   const next = shiftPeriod(period, 1);
   const fixedNext = fixedDue(recs, next.start, next.end);
@@ -123,16 +122,6 @@ export async function getDashboard(now = new Date()) {
   // Without full past periods, assume this period's one-off spending repeats next period.
   const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end) + oneOff;
   const savingsNext = settings.salary_amount - fixedNext - variableNext;
-
-  // Category totals for the last 6 periods, oldest first, for the trend chart (one query).
-  const first = shiftPeriod(period, -5);
-  const history = await getTransactions({ start: first.start, end: period.start });
-  const trend = [];
-  for (let p = first; p.start < period.start; p = shiftPeriod(p, 1)) {
-    const inPeriod = history.filter((x) => x.occurred_at >= p.start && x.occurred_at < p.end);
-    trend.push({ start: p.start, categories: totals(inPeriod).categories });
-  }
-  trend.push({ start: period.start, categories: t.categories });
 
   return {
     period,
@@ -143,16 +132,7 @@ export async function getDashboard(now = new Date()) {
     elapsedDays,
     totalDays,
     fixedRemaining,
-    projectedEnd,
-    next: {
-      period: next,
-      salary: settings.salary_amount,
-      fixed: fixedNext,
-      variable: variableNext,
-      variableFromHistory: avgVariable !== null,
-      savings: savingsNext,
-    },
-    trend,
+    next: { salary: settings.salary_amount, savings: savingsNext },
     recent: txs.slice(0, 5),
     hasSalary: settings.salary_amount > 0,
   };
