@@ -8,7 +8,7 @@ import { formatDate, formatMonth } from "@/lib/format";
 import { monthKey, periodOf, wibParts } from "@/lib/time";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
 import { RecurringForm } from "@/components/recurring-form";
-import { AccountsEditor, CopyField, DeleteRecurringButton, SalaryForm } from "@/components/client-bits";
+import { AccountsEditor, CopyField, RecurringEditor, SalaryForm } from "@/components/client-bits";
 
 export default function AturPage() {
   return (
@@ -51,27 +51,27 @@ async function Content() {
         <div className="card py-0">
           <div className="divide-y divide-line">
             {items.map(({ r, next, progress }) => (
-              <div key={r.id} className="py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate">{r.name}</p>
-                    <p className="truncate text-xs text-muted">
-                      Tgl {r.day_of_month}
-                      {progress ? ` · sisa ${progress.remaining}× · lunas ${formatMonth(new Date(`${r.end_month}T12:00:00+07:00`))}` : ""}
-                      {!progress && next ? ` · berikutnya ${formatDate(next)}` : ""}
-                    </p>
+              <details key={r.id} className="py-3">
+                <summary className="cursor-pointer list-none">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate">{r.name}</p>
+                      <p className="truncate text-xs text-muted">
+                        Tgl {r.day_of_month} · {r.account}
+                        {progress ? ` · sisa ${progress.remaining}× · lunas ${formatMonth(new Date(`${r.end_month}T12:00:00+07:00`))}` : ""}
+                        {!progress && next ? ` · berikutnya ${formatDate(next)}` : ""}
+                      </p>
+                    </div>
+                    <Money value={r.amount} className="shrink-0" />
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Money value={r.amount} />
-                    <DeleteRecurringButton id={r.id} name={r.name} />
-                  </div>
-                </div>
-                {progress && (
-                  <div className="mt-2 mr-9 h-1 rounded-full bg-soft">
-                    <div className="h-1 rounded-full bg-accent" style={{ width: `${(progress.paid / progress.total) * 100}%` }} />
-                  </div>
-                )}
-              </div>
+                  {progress && (
+                    <div className="mt-2 h-1 rounded-full bg-soft">
+                      <div className="h-1 rounded-full bg-accent" style={{ width: `${(progress.paid / progress.total) * 100}%` }} />
+                    </div>
+                  )}
+                </summary>
+                <RecurringEditor r={r} accounts={accounts} />
+              </details>
             ))}
           </div>
           <details className={`group py-4 ${items.length ? "border-t border-line" : ""}`}>

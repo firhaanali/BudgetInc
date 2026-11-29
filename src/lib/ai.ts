@@ -29,7 +29,8 @@ Return ONLY JSON: {"transactions":[{"type","amount","category","merchant","note"
 - merchant: where the money went or came from (shop, place, payee, sender) only if stated, else null. Never guess. Null for transfer.
 - note: short Indonesian description of what it was for (max 6 words), e.g. "Makan siang", "Isi bensin", "Top up OVO".
 - account: the user's account the money left (expense, transfer) or entered (income). The user's accounts are listed before the input;
-  use that exact spelling when one matches ("cash"/"tunai" -> "Cash", "rekening"/"payroll"/"cimb" -> "Payroll").
+  use that exact spelling when one matches, including nicknames ("cash"/"tunai" -> "Cash",
+  "rekening"/"payroll"/"cimb" -> "Payroll", "spaylater"/"paylater" -> the account named like "Shopee PayLater").
   If the input names another bank or e-wallet the user paid with (e.g. "pakai gopay"), use its short name, e.g. "GoPay".
   A CIMB Niaga / OCTO bank email is "Payroll" unless it names OCTO Pay. If no account is stated in a short note, null.
 - to_account: for transfer only, the user's account receiving the money, same naming rules; else null.

@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addAccount, deleteAccount, deleteRecurring, saveSettings, setAccountBalance } from "@/app/actions";
+import { addAccount, deleteAccount, deleteRecurring, saveSettings, setAccountBalance, updateRecurring } from "@/app/actions";
+import { EXPENSE_CATEGORIES } from "@/lib/categories";
 
 export function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -26,16 +27,59 @@ export function CopyField({ label, value, secret }: { label: string; value: stri
   );
 }
 
-export function DeleteRecurringButton({ id, name }: { id: number; name: string }) {
+type RecurringValues = {
+  id: number;
+  name: string;
+  kind: string;
+  amount: number;
+  category: string;
+  day_of_month: number;
+  end_month: string | null;
+  account: string;
+};
+
+export function RecurringEditor({ r, accounts }: { r: RecurringValues; accounts: string[] }) {
+  const [state, action, pending] = useActionState(updateRecurring, undefined);
+  const options = accounts.includes(r.account) ? accounts : [...accounts, r.account];
   return (
-    <form action={deleteRecurring} onSubmit={(e) => { if (!confirm(`Hapus ${name}? Riwayat yang sudah tercatat tetap ada.`)) e.preventDefault(); }}>
-      <input type="hidden" name="id" value={id} />
-      <button aria-label={`Hapus ${name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors active:bg-soft">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 7h14M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-        </svg>
-      </button>
-    </form>
+    <div className="space-y-3 pt-3">
+      <form action={action} className="space-y-3">
+        <input type="hidden" name="id" value={r.id} />
+        <input name="name" aria-label="Nama" className="field" defaultValue={r.name} required />
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label" htmlFor={`amt-${r.id}`}>Nominal</label>
+            <input id={`amt-${r.id}`} name="amount" inputMode="numeric" className="field tabular-nums" defaultValue={r.amount.toLocaleString("id-ID")} required />
+          </div>
+          <div>
+            <label className="label" htmlFor={`day-${r.id}`}>Tanggal</label>
+            <input id={`day-${r.id}`} name="day_of_month" type="number" min={1} max={31} className="field" defaultValue={r.day_of_month} required />
+          </div>
+          <div>
+            <label className="label" htmlFor={`cat-${r.id}`}>Kategori</label>
+            <select id={`cat-${r.id}`} name="category" className="field" defaultValue={r.category}>
+              {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor={`acc-${r.id}`}>Dipotong dari</label>
+            <select id={`acc-${r.id}`} name="account" className="field" defaultValue={r.account}>
+              {options.map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor={`end-${r.id}`}>{r.kind === "installment" ? "Cicilan terakhir" : "Berakhir"}</label>
+          <input id={`end-${r.id}`} name="end_month" type="month" className="field" defaultValue={r.end_month?.slice(0, 7) ?? ""} required={r.kind === "installment"} />
+        </div>
+        {state?.message && <p className={`text-sm ${state.ok ? "text-income" : "text-expense"}`}>{state.message}</p>}
+        <button className="btn w-full" disabled={pending}>{pending ? "Menyimpan…" : "Simpan"}</button>
+      </form>
+      <form action={deleteRecurring} onSubmit={(e) => { if (!confirm(`Hapus ${r.name}? Riwayat yang sudah tercatat tetap ada.`)) e.preventDefault(); }}>
+        <input type="hidden" name="id" value={r.id} />
+        <button className="w-full py-2 text-sm text-expense">Hapus</button>
+      </form>
+    </div>
   );
 }
 

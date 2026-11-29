@@ -180,3 +180,27 @@ export async function deleteWish(form: FormData) {
   await sql`delete from wishlist where id = ${Number(form.get("id"))}`;
   revalidatePath("/rencana");
 }
+
+export async function updateRecurring(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const id = Number(str(form, "id"));
+  const name = str(form, "name");
+  const amount = rupiah(str(form, "amount"));
+  const day = Number(str(form, "day_of_month"));
+  const end = str(form, "end_month");
+  if (!name || !amount) return { message: "Nama dan nominal wajib diisi" };
+  if (!(day >= 1 && day <= 31)) return { message: "Tanggal potong harus 1–31" };
+  if (end && !/^\d{4}-\d{2}$/.test(end)) return { message: "Bulan terakhir tidak valid" };
+  const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? "Payroll";
+  // Only future debits change; ones already recorded keep their amount and account.
+  const [row] = await sql`
+    update recurring
+    set name = ${name}, amount = ${amount}, day_of_month = ${day}, account = ${account},
+        category = ${normalizeCategory("expense", str(form, "category"))},
+        end_month = ${end ? end + "-01" : null}
+    where id = ${id} and (${end ? end + "-01" : null}::date is null or ${end ? end + "-01" : null}::date >= start_month)
+    returning id`;
+  if (!row) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Tersimpan" };
+}
