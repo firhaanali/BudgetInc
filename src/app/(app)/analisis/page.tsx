@@ -6,6 +6,7 @@ import { formatDate, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { PeriodHeader } from "@/components/period-header";
 import { getBudgetLimits } from "@/lib/budgets";
+import { getRunway } from "@/lib/runway-data";
 import { Icon } from "@/components/icons";
 
 export default function AnalisisPage({ searchParams }: PageProps<"/analisis">) {
@@ -23,7 +24,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   const sp = await searchParams;
   const raw = Math.trunc(Number(sp.p));
   const offset = Number.isFinite(raw) ? Math.max(-120, Math.min(0, raw)) : 0;
-  const [d, limits] = await Promise.all([getInsights(offset), getBudgetLimits()]);
+  const [d, limits, runway] = await Promise.all([getInsights(offset), getBudgetLimits(), offset === 0 ? getRunway() : null]);
   const budgetResults = [...limits.entries()].map(([category, limit]) => ({
     category,
     limit,
@@ -68,6 +69,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
           {d.invested > 0 && <>investasi <Money value={d.invested} /></>}
         </p>
       </div>
+
+      {runway && <RunwayCard r={runway} />}
 
       {!d.running && d.income > 0 && (
         <Section title="Rapor periode">
@@ -201,5 +204,45 @@ function Tile({ icon, label, value, sub }: { icon: string; label: string; value:
       <p className="mt-1.5 truncate text-[15px] font-medium tabular-nums">{value}</p>
       <p className="truncate text-xs text-muted tabular-nums">{sub}</p>
     </div>
+  );
+}
+
+function RunwayCard({ r }: { r: NonNullable<Awaited<ReturnType<typeof getRunway>>> }) {
+  return (
+    <Section title="Daya tahan uang">
+      <div className="card space-y-3">
+        <div className="flex items-start gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${r.reachesPayday ? "bg-income/15 text-income" : "bg-expense/15 text-expense"}`}>
+            <Icon name={r.reachesPayday ? "check" : "clock"} />
+          </span>
+          <div className="min-w-0">
+            {r.reachesPayday ? (
+              <>
+                <p className="text-[15px]">Cukup sampai gajian {formatDate(r.payday)}</p>
+                <p className="text-xs text-muted">Perkiraan sisa sebelum gajian {formatRp(r.leftAtPayday)}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-[15px] text-expense">Habis sekitar {formatDate(r.emptyWithSalary!)}</p>
+                <p className="text-xs text-muted">{r.daysShortOfPayday} hari sebelum gajian {formatDate(r.payday)}. Kurangi belanja harian atau tunda pengeluaran</p>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center justify-between border-t border-line pt-3 text-sm">
+          <span className="text-muted">Batas belanja harian agar cukup</span>
+          <span className={`tabular-nums ${r.dailyPace > r.safeDaily ? "text-expense" : ""}`}>{formatRp(r.safeDaily)}</span>
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted">Tanpa gaji, bertahan</span>
+          <span className="tabular-nums">
+            {r.emptyWithoutIncome ? `${r.daysWithoutIncome} hari · ${formatDate(r.emptyWithoutIncome)}` : "lebih dari 6 bulan"}
+          </span>
+        </div>
+        <p className="text-xs text-muted">
+          Dari saldo {formatRp(r.money)}, belanja harian sekitar {formatRp(r.dailyPace)}, potongan rutin dan tagihan yang akan datang
+        </p>
+      </div>
+    </Section>
   );
 }
