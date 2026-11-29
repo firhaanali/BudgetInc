@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getInsights } from "@/lib/insights";
 import { formatDate, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
@@ -18,7 +18,7 @@ export default function AnalisisPage({ searchParams }: PageProps<"/analisis">) {
 const pct = (a: number, b: number) => Math.round(((a - b) / b) * 100);
 
 async function Content({ searchParams }: { searchParams: PageProps<"/analisis">["searchParams"] }) {
-  await connection();
+  await requirePageSession();
   const sp = await searchParams;
   const raw = Math.trunc(Number(sp.p));
   const offset = Number.isFinite(raw) ? Math.max(-120, Math.min(0, raw)) : 0;

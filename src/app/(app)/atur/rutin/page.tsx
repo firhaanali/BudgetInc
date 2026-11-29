@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getRecurringOverview, getSettings } from "@/lib/data";
 import { getAccountBalances } from "@/lib/accounts";
 import { loadHolidays } from "@/lib/holidays";
@@ -22,7 +22,7 @@ export default function RutinPage() {
 }
 
 async function Content() {
-  await connection();
+  await requirePageSession();
   const now = new Date();
   const [items, settings, balances] = await Promise.all([getRecurringOverview(now), getSettings(), getAccountBalances(), loadHolidays()]);
   const accounts = balances.map((b) => b.name);

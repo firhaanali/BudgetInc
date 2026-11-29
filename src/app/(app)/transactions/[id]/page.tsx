@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getTransaction } from "@/lib/data";
+import { requirePageSession } from "@/lib/session";
 import { getAccounts } from "@/lib/accounts";
 import { loadHolidays } from "@/lib/holidays";
 import { paydaysAround } from "@/lib/time";
@@ -20,7 +21,9 @@ export default function EditTransactionPage({ params }: PageProps<"/transactions
 }
 
 async function Edit({ params }: { params: PageProps<"/transactions/[id]">["params"] }) {
-  const id = Number((await params).id);
+  await requirePageSession();
+  const raw = (await params).id;
+  const id = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
   const [tx, accounts] = await Promise.all([Number.isInteger(id) ? getTransaction(id) : undefined, getAccounts(), loadHolidays()]);
   if (!tx) notFound();
   const now = new Date();

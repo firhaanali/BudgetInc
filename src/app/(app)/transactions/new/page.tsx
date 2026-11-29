@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { TxForm } from "@/components/tx-form";
 import { getAccounts } from "@/lib/accounts";
 import { loadHolidays } from "@/lib/holidays";
@@ -19,7 +19,7 @@ export default function NewTransactionPage() {
 }
 
 async function Form() {
-  await connection();
+  await requirePageSession();
   const now = new Date();
   const [accounts] = await Promise.all([getAccounts(), loadHolidays()]);
   return <TxForm initial={{ type: "expense", occurred_at: toWibInput(now) }} accounts={accounts} today={toWibInput(now).slice(0, 10)} paydays={paydaysAround(now)} />;

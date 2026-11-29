@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getRecurringOverview, getSettings } from "@/lib/data";
 import { getAccountBalances } from "@/lib/accounts";
 import { formatRp } from "@/lib/format";
@@ -17,7 +17,7 @@ export default function AturPage() {
 }
 
 async function Content() {
-  await connection();
+  await requirePageSession();
   const now = new Date();
   const [items, settings, accounts] = await Promise.all([getRecurringOverview(now), getSettings(), getAccountBalances()]);
   const monthly = items.filter((i) => i.r.active).reduce((s, i) => s + i.r.amount, 0);

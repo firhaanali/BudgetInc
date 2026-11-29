@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { headers } from "next/headers";
 import { PageLoading, PageTitle, Section } from "@/components/ui";
 import { CopyField } from "@/components/client-bits";
@@ -17,7 +17,7 @@ export default function IphonePage() {
 }
 
 async function Content() {
-  await connection();
+  await requirePageSession();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 

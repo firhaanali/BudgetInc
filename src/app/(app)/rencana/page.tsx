@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getWishlist, type Verdict } from "@/lib/wishlist";
 import { formatDate, formatMonth, formatRp } from "@/lib/format";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
@@ -20,7 +20,7 @@ export default function RencanaPage() {
 }
 
 async function Content() {
-  await connection();
+  await requirePageSession();
   const w = await getWishlist();
 
   return (

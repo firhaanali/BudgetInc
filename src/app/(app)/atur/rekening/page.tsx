@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getAccountBalances } from "@/lib/accounts";
 import { PageLoading, PageTitle } from "@/components/ui";
 import { AccountsEditor } from "@/components/client-bits";
@@ -16,7 +16,7 @@ export default function RekeningPage() {
 }
 
 async function Content() {
-  await connection();
+  await requirePageSession();
   const balances = await getAccountBalances();
   return (
     <div className="space-y-3">

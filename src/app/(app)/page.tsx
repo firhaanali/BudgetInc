@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getDashboard, getNeedsReview } from "@/lib/data";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
@@ -15,7 +15,7 @@ export default function HomePage() {
 }
 
 async function Dashboard() {
-  await connection();
+  await requirePageSession();
   const [d, review] = await Promise.all([getDashboard(), getNeedsReview()]);
   const setBalances = d.accounts.filter((b) => b.kind === "cash" && b.balance !== null);
   const billsByAccount = new Map<string, { amount: number; due: Date }>();

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { requirePageSession } from "@/lib/session";
 import { getTransactions, totals, type Tx } from "@/lib/data";
 import { INVESTMENT } from "@/lib/categories";
 import { syncScheduled } from "@/lib/schedule";
@@ -17,7 +17,7 @@ export default function TransactionsPage({ searchParams }: PageProps<"/transacti
 }
 
 async function TransactionList({ searchParams }: { searchParams: PageProps<"/transactions">["searchParams"] }) {
-  await connection();
+  await requirePageSession();
   const raw = Math.trunc(Number((await searchParams).p));
   const offset = Number.isFinite(raw) ? Math.max(-120, Math.min(0, raw)) : 0;
   await syncScheduled();
