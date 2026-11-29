@@ -32,7 +32,7 @@ export function PeriodHeader({ period, offset, view, now }: { period: Period; of
           <Link
             key={v}
             href={href(v, offset)}
-            className={`rounded-lg py-2 text-center transition-colors ${view === v ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+            className={`rounded-lg py-2 text-center transition-colors ${view === v ? "bg-seg font-medium shadow-sm" : "text-muted"}`}
           >
             {v === "transactions" ? "Transaksi" : "Analisis"}
           </Link>

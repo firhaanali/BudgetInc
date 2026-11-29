@@ -59,7 +59,7 @@ export function TxForm({ initial, accounts, today, paydays }: { initial: Initial
               key={t.value}
               type="button"
               onClick={() => pickType(t.value)}
-              className={`rounded-lg py-1.5 transition-colors ${type === t.value ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+              className={`rounded-lg py-1.5 transition-colors ${type === t.value ? "bg-seg font-medium shadow-sm" : "text-muted"}`}
             >
               {t.label}
             </button>

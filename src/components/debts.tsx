@@ -59,10 +59,10 @@ function AddDebt({ cash }: { cash: string[] }) {
     <form action={action} className="space-y-2 pt-3" key={state?.ok ? state.message : "form"}>
       <input type="hidden" name="direction" value={owe ? "owe" : "owed"} />
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1 text-sm">
-        <button type="button" onClick={() => setOwe(true)} className={`rounded-lg py-1.5 ${owe ? "bg-surface font-medium shadow-sm" : "text-muted"}`}>
+        <button type="button" onClick={() => setOwe(true)} className={`rounded-lg py-1.5 ${owe ? "bg-seg font-medium shadow-sm" : "text-muted"}`}>
           Teman bayarin saya
         </button>
-        <button type="button" onClick={() => setOwe(false)} className={`rounded-lg py-1.5 ${!owe ? "bg-surface font-medium shadow-sm" : "text-muted"}`}>
+        <button type="button" onClick={() => setOwe(false)} className={`rounded-lg py-1.5 ${!owe ? "bg-seg font-medium shadow-sm" : "text-muted"}`}>
           Saya bayarin teman
         </button>
       </div>

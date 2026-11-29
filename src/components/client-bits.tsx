@@ -135,7 +135,7 @@ function AccountRow({ name, balance, kind, due_day }: AccountValues) {
                 key={String(c)}
                 type="button"
                 onClick={() => setCredit(c)}
-                className={`rounded-lg py-2 ${credit === c ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+                className={`rounded-lg py-2 ${credit === c ? "bg-seg font-medium shadow-sm" : "text-muted"}`}
               >
                 {c ? "Kredit / PayLater" : "Uang"}
               </button>

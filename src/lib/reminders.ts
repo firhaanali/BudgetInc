@@ -5,6 +5,7 @@ import { getBudgetStatus } from "./budgets";
 import { notifyOnce } from "./push";
 import { formatDate, formatPeriod, formatRp } from "./format";
 import { getInsights } from "./insights";
+import { backupDatabase } from "./backup";
 import { periodOf, wibDate, wibDay, wibParts } from "./time";
 
 const DAY = 24 * 3600_000;
@@ -72,6 +73,9 @@ export async function sendDailyReminders(now = new Date()) {
       url: "/",
     });
   }
+
+  // Weekly backup on Sunday; a failure must not stop the reminders.
+  if (wibParts(now).weekday === 0) await backupDatabase(now).catch((err) => console.error("backup failed", err));
 
   // Weekly nudge (Sunday) to compare balances with the bank, unless done in the last few days.
   if (wibParts(now).weekday === 0) {
