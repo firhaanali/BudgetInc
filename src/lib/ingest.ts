@@ -46,8 +46,10 @@ export async function ingest(input: string, source: "ai" | "email", now = new Da
         continue;
       }
     }
-    const account = (await resolveAccount(p.account, accounts)) ?? (source === "email" ? "Payroll" : null);
-    const toAccount = p.type === "transfer" ? await resolveAccount(p.to_account, accounts) : null;
+    // Only the user's own notes may create accounts; a bank email can only match existing ones.
+    const opts = { create: source === "ai" };
+    const account = (await resolveAccount(p.account, accounts, opts)) ?? (source === "email" ? "Payroll" : null);
+    const toAccount = p.type === "transfer" ? await resolveAccount(p.to_account, accounts, opts) : null;
     // Quick notes like "makan 25rb" are saved right away and flagged so the place and account can be filled in later.
     const needsReview =
       !account || (p.type === "transfer" ? !toAccount : p.type === "expense" && !p.merchant);
