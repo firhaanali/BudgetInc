@@ -7,11 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Catatan uang dari gajian ke gajian",
     start_url: "/",
     display: "standalone",
-    background_color: "#f5f4ef",
+    background_color: "#1d4332",
     theme_color: "#1d4332",
     icons: [
-      { src: "/icon", sizes: "512x512", type: "image/png" },
-      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

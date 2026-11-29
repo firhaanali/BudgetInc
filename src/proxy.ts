@@ -9,5 +9,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!locked|open|api/ingest|api/summary|_next/|manifest.webmanifest|icon|apple-icon|favicon.ico).*)"],
+  // Static files (anything with an extension) and the launch screen stay public so iOS can fetch them without a session.
+  matcher: ["/((?!locked|open|api/ingest|api/summary|splash|_next/|.*\\..*).*)"],
 };
