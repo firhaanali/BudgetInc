@@ -2,12 +2,16 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { ingest } from "@/lib/ingest";
 import { SESSION_COOKIE, isValidAccessKey, sessionCookie, sessionToken } from "@/lib/auth";
 import { requireSession } from "@/lib/session";
-import { normalizeCategory, type TxType } from "@/lib/categories";
+import { EXPENSE_CATEGORIES, normalizeCategory, type TxType } from "@/lib/categories";
+import { sendToAll } from "@/lib/push";
+import { checkBudgetAlerts } from "@/lib/reminders";
+import { getBudgetStatus } from "@/lib/budgets";
 import { getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
@@ -37,7 +41,13 @@ export async function quickAdd(_: FormState, form: FormData): Promise<FormState>
     if (r.created.length === 0) return { message: "AI tidak menemukan nominal. Coba tulis seperti: bensin 30rb" };
     const list = r.created.map((t) => `${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}`).join(", ");
     const review = r.created.some((t) => t.needs_review) ? ". Lengkapi detailnya di bagian Perlu dilengkapi" : "";
-    return { ok: true, message: `Tercatat: ${list}${review}` };
+    const touched = new Set(r.created.map((t) => t.category));
+    const warn = (await getBudgetStatus())
+      .filter((b) => touched.has(b.category) && b.ratio >= 0.8)
+      .map((b) => `. ${b.category} sudah ${Math.round(b.ratio * 100)}% dari batas`)
+      .join("");
+    after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
+    return { ok: true, message: `Tercatat: ${list}${review}${warn}` };
   } catch (err) {
     console.error("quickAdd failed", err);
     return { message: "AI sedang tidak bisa dihubungi. Coba lagi atau tambah manual." };
@@ -75,6 +85,7 @@ export async function saveTransaction(_: FormState, form: FormData): Promise<For
   } else {
     await sql`insert into transactions ${sql({ ...values, source: "manual" })}`;
   }
+  after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
   revalidatePath("/", "layout");
   redirect("/transactions");
 }
@@ -208,6 +219,39 @@ export async function updateRecurring(_: FormState, form: FormData): Promise<For
     where id = ${id} and (${end ? end + "-01" : null}::date is null or ${end ? end + "-01" : null}::date >= start_month)
     returning id`;
   if (!row) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Tersimpan" };
+}
+
+export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+  await requireSession();
+  if (!/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error("Invalid subscription");
+  await sql`
+    insert into push_subscriptions (endpoint, p256dh, auth) values (${sub.endpoint}, ${sub.keys.p256dh}, ${sub.keys.auth})
+    on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth`;
+}
+
+export async function removePushSubscription(endpoint: string) {
+  await requireSession();
+  await sql`delete from push_subscriptions where endpoint = ${endpoint}`;
+}
+
+export async function sendTestPush() {
+  await requireSession();
+  return sendToAll({ title: "Notifikasi aktif", body: "Pengingat tagihan dan batas pengeluaran akan muncul di sini", url: "/" });
+}
+
+export async function saveBudgets(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const rows: { category: string; amount: number }[] = [];
+  for (const category of EXPENSE_CATEGORIES) {
+    const amount = rupiah(str(form, `b:${category}`));
+    if (amount > 0) rows.push({ category, amount });
+  }
+  await sql.begin(async (t) => {
+    await t`delete from category_budgets`;
+    if (rows.length) await t`insert into category_budgets ${t(rows, "category", "amount")}`;
+  });
   revalidatePath("/", "layout");
   return { ok: true, message: "Tersimpan" };
 }

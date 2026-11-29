@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { ingest } from "@/lib/ingest";
+import { checkBudgetAlerts } from "@/lib/reminders";
 import { safeEqual } from "@/lib/auth";
 
 /**
@@ -28,6 +30,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await ingest(input, isEmail ? "email" : "ai");
+    after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
     return Response.json({ ...result, message: summarize(result) });
   } catch (err) {
     console.error("ingest failed", err);

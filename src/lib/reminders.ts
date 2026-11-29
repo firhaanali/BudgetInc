@@ -1,0 +1,72 @@
+import "server-only";
+import { getDashboard, getNeedsReview } from "./data";
+import { getRecurring, occurrences } from "./schedule";
+import { getBudgetStatus } from "./budgets";
+import { notifyOnce } from "./push";
+import { formatDate, formatRp } from "./format";
+import { periodOf, wibDate, wibDay, wibParts } from "./time";
+
+const DAY = 24 * 3600_000;
+const dateKey = (d: Date) => {
+  const p = wibParts(d);
+  return `${p.year}-${String(p.month + 1).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+};
+
+/** Budget warnings at 80% and 100%, once per category per pay period. */
+export async function checkBudgetAlerts(now = new Date()) {
+  const start = dateKey(periodOf(now).start);
+  for (const b of await getBudgetStatus(now)) {
+    const level = b.ratio >= 1 ? 100 : b.ratio >= 0.8 ? 80 : 0;
+    if (!level) continue;
+    await notifyOnce(`budget:${b.category}:${start}:${level}`, {
+      title: level === 100 ? `Batas ${b.category} terlampaui` : `${b.category} sudah ${Math.round(b.ratio * 100)}%`,
+      body: `${formatRp(b.spent)} dari batas ${formatRp(b.limit)} periode ini`,
+      url: "/",
+    });
+  }
+}
+
+/** Daily reminders: payday, debits due tomorrow, credit bills due soon, and entries waiting for details. */
+export async function sendDailyReminders(now = new Date()) {
+  const d = await getDashboard(now);
+  const today = dateKey(now);
+
+  if (dateKey(d.period.start) === today && d.hasSalary) {
+    await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di Payroll`, url: "/" });
+  }
+
+  const { year, month, day } = wibParts(now);
+  const tomorrow = wibDate(year, month, day + 1);
+  const credit = new Set(d.accounts.filter((a) => a.kind === "credit").map((a) => a.name));
+  for (const r of await getRecurring(true)) {
+    if (credit.has(r.account)) continue;
+    for (const due of occurrences(r, tomorrow, new Date(tomorrow.getTime() + DAY))) {
+      await notifyOnce(`rec:${r.id}:${dateKey(due)}`, {
+        title: `Besok ${r.name} terpotong`,
+        body: `${formatRp(r.amount)} dari ${r.account}`,
+        url: "/atur/rutin",
+      });
+    }
+  }
+
+  for (const b of d.bills) {
+    const days = wibDay(b.due) - wibDay(now);
+    if (days !== 3 && days !== 1) continue;
+    await notifyOnce(`bill:${b.account}:${dateKey(b.due)}:${days}`, {
+      title: `Tagihan ${b.account} ${days === 1 ? "besok" : "3 hari lagi"}`,
+      body: `${formatRp(b.amount)}, jatuh tempo ${formatDate(b.due)}`,
+      url: "/",
+    });
+  }
+
+  const review = await getNeedsReview();
+  if (review.length > 0) {
+    await notifyOnce(`review:${today}`, {
+      title: `${review.length} catatan perlu dilengkapi`,
+      body: "Tambahkan tempat dan sumber dananya",
+      url: "/",
+    });
+  }
+
+  await checkBudgetAlerts(now);
+}

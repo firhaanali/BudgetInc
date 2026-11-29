@@ -70,3 +70,21 @@ alter table accounts add column if not exists kind text not null default 'cash';
 alter table accounts add column if not exists due_day int;
 alter table accounts drop constraint if exists accounts_kind_check;
 alter table accounts add constraint accounts_kind_check check (kind in ('cash', 'credit') and (due_day is null or due_day between 1 and 31));
+
+create table if not exists category_budgets (
+  category text primary key,
+  amount bigint not null check (amount > 0)
+);
+
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+
+-- One row per reminder already sent, so a reminder never repeats.
+create table if not exists notification_log (
+  key text primary key,
+  sent_at timestamptz not null default now()
+);

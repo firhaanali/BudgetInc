@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requirePageSession } from "@/lib/session";
 import { getDashboard, getNeedsReview } from "@/lib/data";
-import { formatDate, formatPeriod } from "@/lib/format";
+import { getBudgetStatus } from "@/lib/budgets";
+import { CategoryBadge } from "@/components/icons";
+import { formatDate, formatPeriod, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { QuickAdd } from "@/components/quick-add";
 
@@ -16,7 +18,7 @@ export default function HomePage() {
 
 async function Dashboard() {
   await requirePageSession();
-  const [d, review] = await Promise.all([getDashboard(), getNeedsReview()]);
+  const [d, review, budgets] = await Promise.all([getDashboard(), getNeedsReview(), getBudgetStatus()]);
   const setBalances = d.accounts.filter((b) => b.kind === "cash" && b.balance !== null);
   const billsByAccount = new Map<string, { amount: number; due: Date }>();
   for (const b of d.bills) {
@@ -86,6 +88,33 @@ async function Dashboard() {
       {review.length > 0 && (
         <Section title={`Perlu dilengkapi · ${review.length}`}>
           <div className="card divide-y divide-line py-0">{review.map((t) => <TxRow key={t.id} tx={t} showDay />)}</div>
+        </Section>
+      )}
+
+      {budgets.length > 0 && (
+        <Section title="Batas periode ini" action={<Link href="/atur/batas" className="text-sm text-accent">Atur</Link>}>
+          <div className="card divide-y divide-line py-0">
+            {budgets.map((b) => {
+              const over = b.ratio >= 1;
+              return (
+                <div key={b.category} className="flex items-center gap-3 py-3">
+                  <CategoryBadge name={b.category} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="truncate">{b.category}</span>
+                      <span className={`shrink-0 text-xs tabular-nums ${over ? "text-expense" : "text-muted"}`}>
+                        {over ? `lewat ${formatRp(b.spent - b.limit)}` : `sisa ${formatRp(b.limit - b.spent)}`}
+                      </span>
+                    </div>
+                    <div className="relative mt-2 h-1.5 rounded-full bg-soft" aria-label={`${Math.round(b.ratio * 100)}% dari batas`}>
+                      <div className={`h-1.5 rounded-full ${over ? "bg-expense" : b.ratio > b.pace ? "bg-ink/70" : "bg-accent"}`} style={{ width: `${Math.min(1, b.ratio) * 100}%` }} />
+                      <div className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-ink/40" style={{ left: `calc(${b.pace * 100}% - 1px)` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </Section>
       )}
 
