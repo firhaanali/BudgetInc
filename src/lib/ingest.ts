@@ -6,7 +6,16 @@ import { syncScheduled } from "./schedule";
 import { getAccounts, resolveAccount } from "./accounts";
 
 export type IngestResult = {
-  created: { id: number; type: string; amount: number; category: string; note: string | null; needs_review: boolean }[];
+  created: {
+    id: number;
+    type: string;
+    amount: number;
+    category: string;
+    note: string | null;
+    needs_review: boolean;
+    account: string | null;
+    occurred_at: Date;
+  }[];
   skipped: { amount: number; reason: string }[];
   duplicate?: boolean;
 };
@@ -58,7 +67,7 @@ export async function ingest(input: string, source: "ai" | "email", now = new Da
       values (${p.type}, ${p.amount}, ${p.category}, ${p.type === "transfer" ? null : p.merchant}, ${p.note}, ${account}, ${toAccount}, ${needsReview},
               ${source}, ${at}, ${emailKey ? `${emailKey}:${i}` : null})
       on conflict (dedupe_key) do nothing
-      returning id, type, amount, category, note, needs_review`;
+      returning id, type, amount, category, note, needs_review, account, occurred_at`;
     if (row) result.created.push(row);
   }
   return result;

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getTransaction } from "@/lib/data";
 import { requirePageSession } from "@/lib/session";
-import { getAccounts } from "@/lib/accounts";
+import { getAccountBalances, getAccounts } from "@/lib/accounts";
 import { loadHolidays } from "@/lib/holidays";
 import { paydaysAround } from "@/lib/time";
 import { TxForm } from "@/components/tx-form";
@@ -24,15 +24,29 @@ async function Edit({ params }: { params: PageProps<"/transactions/[id]">["param
   await requirePageSession();
   const raw = (await params).id;
   const id = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
-  const [tx, accounts] = await Promise.all([Number.isInteger(id) ? getTransaction(id) : undefined, getAccounts(), loadHolidays()]);
+  const [tx, accounts, balances] = await Promise.all([
+    Number.isInteger(id) ? getTransaction(id) : undefined,
+    getAccounts(),
+    getAccountBalances(),
+    loadHolidays(),
+  ]);
   if (!tx) notFound();
   const now = new Date();
+  const snapshot = balances.find((a) => a.name === tx.account)?.balance_at;
+  const beforeSnapshot = snapshot && tx.occurred_at <= snapshot;
   return (
+    <>
+    {beforeSnapshot && (
+      <p className="mb-4 rounded-xl bg-soft px-3 py-2 text-xs text-muted">
+        Terjadi sebelum saldo {tx.account} diisi, jadi tidak memotong saldo. Tetap dihitung di analisis
+      </p>
+    )}
     <TxForm
       initial={{ ...tx, occurred_at: toWibInput(tx.occurred_at) }}
       accounts={accounts}
       today={toWibInput(now).slice(0, 10)}
       paydays={paydaysAround(now)}
     />
+    </>
   );
 }

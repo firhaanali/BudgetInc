@@ -12,7 +12,7 @@ import { EXPENSE_CATEGORIES, normalizeCategory, type TxType } from "@/lib/catego
 import { sendToAll } from "@/lib/push";
 import { checkBudgetAlerts } from "@/lib/reminders";
 import { getBudgetStatus } from "@/lib/budgets";
-import { getAccounts, resolveAccount } from "@/lib/accounts";
+import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
 import { loadHolidays } from "@/lib/holidays";
@@ -46,8 +46,14 @@ export async function quickAdd(_: FormState, form: FormData): Promise<FormState>
       .filter((b) => touched.has(b.category) && b.ratio >= 0.8)
       .map((b) => `. ${b.category} sudah ${Math.round(b.ratio * 100)}% dari batas`)
       .join("");
+    // Entries dated before an account's entered balance are already part of that balance, so they do not move it.
+    const snapshots = new Map((await getAccountBalances()).filter((a) => a.balance_at).map((a) => [a.name, a.balance_at!]));
+    const before = r.created.filter((t) => t.account && snapshots.has(t.account) && t.occurred_at <= snapshots.get(t.account)!);
+    const past = before.length
+      ? `. Tidak memotong saldo ${[...new Set(before.map((t) => t.account))].join(", ")} karena terjadi sebelum saldo diisi`
+      : "";
     after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
-    return { ok: true, message: `Tercatat: ${list}${review}${warn}` };
+    return { ok: true, message: `Tercatat: ${list}${review}${warn}${past}` };
   } catch (err) {
     console.error("quickAdd failed", err);
     return { message: "AI sedang tidak bisa dihubungi. Coba lagi atau tambah manual." };
