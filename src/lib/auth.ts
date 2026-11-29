@@ -16,12 +16,15 @@ export function safeEqual(a: string | undefined | null, b: string | undefined | 
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+// A short key could be guessed by repeated attempts, so refuse to run with one.
+const configured = () => (process.env.ACCESS_KEY?.length ?? 0) >= 32 && Boolean(process.env.SESSION_SECRET);
+
 export function isValidAccessKey(key: string | undefined | null) {
-  return Boolean(process.env.SESSION_SECRET) && safeEqual(key?.trim(), process.env.ACCESS_KEY);
+  return configured() && safeEqual(key?.trim(), process.env.ACCESS_KEY);
 }
 
 export function isValidSession(cookieValue: string | undefined) {
-  return Boolean(process.env.SESSION_SECRET && process.env.ACCESS_KEY) && safeEqual(cookieValue, sessionToken());
+  return configured() && safeEqual(cookieValue, sessionToken());
 }
 
 export const sessionCookie = {

@@ -19,7 +19,7 @@ const rupiah = (v: string) => Number(v.replace(/\D/g, ""));
 export async function unlock(_: FormState, form: FormData): Promise<FormState> {
   // Accept either the bare key or the whole access link.
   const raw = str(form, "key");
-  const key = raw.match(/[?&]k=([^&\s]+)/)?.[1] ?? raw;
+  const key = raw.match(/[?&#]k=([^&\s]+)/)?.[1] ?? raw;
   if (!isValidAccessKey(decodeURIComponent(key))) return { message: "Kunci tidak cocok" };
   (await cookies()).set(SESSION_COOKIE, sessionToken(), sessionCookie);
   redirect("/");

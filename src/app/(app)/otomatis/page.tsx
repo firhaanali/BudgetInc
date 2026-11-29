@@ -28,7 +28,7 @@ async function Content() {
   const monthlyTotal = items.filter((i) => i.r.active).reduce((s, i) => s + i.r.amount, 0);
 
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  const accessLink = `${origin}/open?k=${process.env.ACCESS_KEY ?? ""}`;
+  const accessLink = `${origin}/open#k=${process.env.ACCESS_KEY ?? ""}`;
 
   return (
     <div className="space-y-8">
