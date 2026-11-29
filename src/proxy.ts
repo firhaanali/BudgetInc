@@ -9,5 +9,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!locked|open|api/ingest|_next/|manifest.webmanifest|icon|apple-icon|favicon.ico).*)"],
+  matcher: ["/((?!locked|open|api/ingest|api/summary|_next/|manifest.webmanifest|icon|apple-icon|favicon.ico).*)"],
 };

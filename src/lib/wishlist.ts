@@ -57,6 +57,10 @@ export async function getWishlist(now = new Date()) {
     projectedEnd,
     nextSavings: d.next.savings,
     hasSalary: d.hasSalary,
+    period: d.period,
+    money,
+    accounts: known.map((a) => ({ name: a.name, balance: a.balance! })),
+    bills: d.bills,
     items: list,
   };
 }

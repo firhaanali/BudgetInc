@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { PageLoading, PageTitle, Section } from "@/components/ui";
 import { CopyField } from "@/components/client-bits";
+import { widgetScript } from "@/lib/widget-script";
 
 export default function IphonePage() {
   return (
@@ -31,6 +32,23 @@ async function Content() {
             <CopyField label="URL" value={`${origin}/api/ingest`} />
             <CopyField label="Authorization" value={`Bearer ${process.env.INGEST_TOKEN ?? ""}`} secret />
           </div>
+        </div>
+      </Section>
+
+      <Section title="Widget saldo">
+        <div className="card space-y-3 text-sm">
+          <Step n={1}>Pasang app Scriptable dari App Store (gratis)</Step>
+          <Step n={2}>Buat script baru, tempel script di bawah, jalankan sekali lalu isi Authorization</Step>
+          <Step n={3}>Tambah widget Scriptable di layar utama, pilih script ini</Step>
+          <div className="rounded-xl bg-soft px-3">
+            <CopyField label="Script widget" value={widgetScript(origin)} />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Catat cepat (widget Shortcuts)">
+        <div className="card text-sm">
+          <Step n={1}>Ask for Input → URL yang sama dengan JSON <code>text</code> → Show Notification <code>message</code>, lalu pasang sebagai widget Shortcuts</Step>
         </div>
       </Section>
 
