@@ -1,7 +1,6 @@
 import "server-only";
 import { sql } from "./db";
 import { getDashboard } from "./data";
-import { getAccountBalances } from "./accounts";
 import { shiftPeriod } from "./time";
 
 export type WishItem = { id: number; name: string; price: number; need: boolean };
@@ -19,13 +18,13 @@ const BIG_WANT_RATE = 0.3;
  * (needs first, then cheapest), so two items that each fit alone are not both marked affordable.
  */
 export async function getWishlist(now = new Date()) {
-  const [d, balances, items] = await Promise.all([
+  const [d, items] = await Promise.all([
     getDashboard(now),
-    getAccountBalances(),
     sql<WishItem[]>`select id, name, price, need from wishlist where bought_at is null order by need desc, price, id`,
   ]);
 
-  const known = balances.filter((b) => b.balance !== null);
+  // Credit debt is not subtracted here; its bills are already in fixedRemaining for the period they fall due.
+  const known = d.accounts.filter((b) => b.kind === "cash" && b.balance !== null);
   const money = known.length ? known.reduce((s, b) => s + b.balance!, 0) : d.balance;
   const cushion = Math.round(d.next.salary * CUSHION_RATE);
   // Same projection as the dashboard, but starting from real account balances once they are entered.

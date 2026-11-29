@@ -66,3 +66,7 @@ create table if not exists wishlist (
   bought_at timestamptz,
   created_at timestamptz not null default now()
 );
+alter table accounts add column if not exists kind text not null default 'cash';
+alter table accounts add column if not exists due_day int;
+alter table accounts drop constraint if exists accounts_kind_check;
+alter table accounts add constraint accounts_kind_check check (kind in ('cash', 'credit') and (due_day is null or due_day between 1 and 31));

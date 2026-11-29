@@ -93,7 +93,9 @@ export function SalaryForm({ salary }: { salary: number }) {
   );
 }
 
-export function AccountsEditor({ accounts }: { accounts: { name: string; balance: number | null }[] }) {
+type AccountValues = { name: string; balance: number | null; kind: "cash" | "credit"; due_day: number | null };
+
+export function AccountsEditor({ accounts }: { accounts: AccountValues[] }) {
   const [state, action, pending] = useActionState(addAccount, undefined);
   return (
     <div className="card py-0">
@@ -109,27 +111,55 @@ export function AccountsEditor({ accounts }: { accounts: { name: string; balance
   );
 }
 
-function AccountRow({ name, balance }: { name: string; balance: number | null }) {
+function AccountRow({ name, balance, kind, due_day }: AccountValues) {
   const [state, action, pending] = useActionState(setAccountBalance, undefined);
+  const [credit, setCredit] = useState(kind === "credit");
   const fmt = (n: number) => (n < 0 ? "−" : "") + "Rp " + Math.abs(n).toLocaleString("id-ID");
+  const owed = balance !== null ? Math.max(0, -balance) : null;
   return (
-    <details className="group">
+    <details>
       <summary className="flex h-14 cursor-pointer list-none items-center justify-between gap-3">
         <span>{name}</span>
-        {balance === null ? <span className="text-sm text-accent">Atur saldo</span> : <span className="tabular-nums">{fmt(balance)}</span>}
+        {balance === null ? (
+          <span className="text-sm text-accent">Atur saldo</span>
+        ) : kind === "credit" ? (
+          <span className="text-sm text-muted tabular-nums">tagihan <span className="text-ink">{fmt(owed!)}</span></span>
+        ) : (
+          <span className="tabular-nums">{fmt(balance)}</span>
+        )}
       </summary>
       <div className="space-y-3 pb-4">
-        <form action={action} className="flex gap-2">
+        <form action={action} className="space-y-3">
           <input type="hidden" name="name" value={name} />
-          <input
-            name="balance"
-            aria-label={`Saldo ${name} sekarang`}
-            inputMode="numeric"
-            className="field tabular-nums"
-            placeholder="Saldo sekarang"
-            defaultValue={balance !== null ? balance.toLocaleString("id-ID") : ""}
-          />
-          <button className="btn shrink-0 px-5" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
+          <input type="hidden" name="kind" value={credit ? "credit" : "cash"} />
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1 text-sm">
+            {[false, true].map((c) => (
+              <button
+                key={String(c)}
+                type="button"
+                onClick={() => setCredit(c)}
+                className={`rounded-lg py-2 ${credit === c ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+              >
+                {c ? "Kredit / PayLater" : "Uang"}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              name="balance"
+              aria-label={credit ? `Tagihan ${name} sekarang` : `Saldo ${name} sekarang`}
+              inputMode="numeric"
+              className="field tabular-nums"
+              placeholder={credit ? "Tagihan sekarang" : "Saldo sekarang"}
+              defaultValue={balance === null ? "" : credit ? (owed ?? 0).toLocaleString("id-ID") : balance.toLocaleString("id-ID")}
+              key={String(credit)}
+            />
+            {credit && (
+              <input name="due_day" type="number" min={1} max={31} aria-label="Tanggal jatuh tempo" className="field w-24 shrink-0" placeholder="Tgl" defaultValue={due_day ?? ""} />
+            )}
+          </div>
+          {credit && <p className="text-xs text-muted">Pemakaian bulan ini dibayar di tanggal jatuh tempo bulan depan</p>}
+          <button className="btn w-full" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
         </form>
         {state?.message && !state.ok && <p className="text-sm text-expense">{state.message}</p>}
         <form action={deleteAccount} onSubmit={(e) => { if (!confirm(`Hapus rekening ${name}? Transaksi lama tetap ada.`)) e.preventDefault(); }}>

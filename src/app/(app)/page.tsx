@@ -2,8 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDashboard, getNeedsReview } from "@/lib/data";
-import { getAccountBalances } from "@/lib/accounts";
-import { formatPeriod } from "@/lib/format";
+import { formatDate, formatPeriod } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { QuickAdd } from "@/components/quick-add";
 
@@ -17,8 +16,13 @@ export default function HomePage() {
 
 async function Dashboard() {
   await connection();
-  const [d, review, balances] = await Promise.all([getDashboard(), getNeedsReview(), getAccountBalances()]);
-  const setBalances = balances.filter((b) => b.balance !== null);
+  const [d, review] = await Promise.all([getDashboard(), getNeedsReview()]);
+  const setBalances = d.accounts.filter((b) => b.kind === "cash" && b.balance !== null);
+  const billsByAccount = new Map<string, { amount: number; due: Date }>();
+  for (const b of d.bills) {
+    const cur = billsByAccount.get(b.account);
+    billsByAccount.set(b.account, { amount: (cur?.amount ?? 0) + b.amount, due: cur?.due ?? b.due });
+  }
   const totalBalance = setBalances.reduce((s, b) => s + b.balance!, 0);
 
   const reviewIds = new Set(review.map((t) => t.id));
@@ -44,6 +48,11 @@ async function Dashboard() {
         ) : (
           <Link href="/atur#rekening" className="mt-1 inline-block text-sm text-accent">Isi saldo rekening</Link>
         )}
+        {[...billsByAccount.entries()].map(([name, b]) => (
+          <p key={name} className="mt-2 text-sm text-muted">
+            Tagihan {name} <Money value={b.amount} className="text-ink" />, jatuh tempo {formatDate(b.due)}
+          </p>
+        ))}
 
         <div className="relative mt-6 h-2 rounded-full bg-soft" aria-hidden>
           <div className="h-2 rounded-full bg-ink/80" style={{ width: `${used * 100}%` }} />

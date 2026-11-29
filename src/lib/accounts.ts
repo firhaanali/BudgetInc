@@ -26,7 +26,14 @@ export async function resolveAccount(name: unknown, known: string[], { create = 
   return clean;
 }
 
-export type AccountBalance = { name: string; balance: number | null };
+export type AccountBalance = {
+  name: string;
+  balance: number | null;
+  kind: "cash" | "credit";
+  due_day: number | null;
+  balance_at: Date | null;
+  opening_balance: number;
+};
 
 /**
  * Balance = the balance the user last entered plus every movement that happened after it.
@@ -34,7 +41,7 @@ export type AccountBalance = { name: string; balance: number | null };
  */
 export async function getAccountBalances(): Promise<AccountBalance[]> {
   return sql<AccountBalance[]>`
-    select a.name,
+    select a.name, a.kind, a.due_day, a.balance_at, a.opening_balance,
       case when a.balance_at is null then null else a.opening_balance + coalesce(sum(
         case
           when t.type = 'income' and t.account = a.name then t.amount

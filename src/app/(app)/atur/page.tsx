@@ -37,7 +37,7 @@ async function Content() {
   return (
     <div className="space-y-8">
       <Section title="Rekening" id="rekening">
-        <AccountsEditor accounts={balances} />
+        <AccountsEditor accounts={balances.map(({ name, balance, kind, due_day }) => ({ name, balance, kind, due_day }))} />
       </Section>
 
       <Section title="Gaji">

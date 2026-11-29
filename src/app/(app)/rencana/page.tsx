@@ -28,7 +28,7 @@ async function Content() {
         <p className="text-sm text-muted">Aman dibelanjakan sampai gajian {formatDate(w.nextPayday)}</p>
         <Money value={w.spendable} className={`mt-1 block text-[32px] leading-tight font-semibold tracking-tight ${w.spendable < 0 ? "text-expense" : ""}`} />
         <p className="mt-1 text-xs text-muted">
-          {w.usesBalances ? "Saldo" : "Sisa uang"} dikurangi potongan rutin, belanja harian, dan cadangan {formatRp(w.cushion)}
+          {w.usesBalances ? "Saldo" : "Sisa uang"} dikurangi potongan rutin, tagihan yang jatuh tempo, belanja harian, dan cadangan {formatRp(w.cushion)}
         </p>
         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm">
           <div>

@@ -1,6 +1,8 @@
 import "server-only";
 import { sql } from "./db";
 import { INVESTMENT } from "./categories";
+import { getAccountBalances } from "./accounts";
+import { creditDue, getBills } from "./credit";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
 import { daysBetween, periodOf, shiftPeriod, type Period } from "./time";
 
@@ -104,7 +106,17 @@ const isEveryday = (t: Tx) =>
 export async function getDashboard(now = new Date()) {
   await syncScheduled(now);
   const period = periodOf(now);
-  const [txs, recs, settings] = await Promise.all([getTransactions(period), getRecurring(true), getSettings()]);
+  const [txs, allRecs, settings, accounts] = await Promise.all([
+    getTransactions(period),
+    getRecurring(true),
+    getSettings(),
+    getAccountBalances(),
+  ]);
+  // Debits charged to a credit account cost cash only when that bill is due.
+  const dueDays = new Map(accounts.filter((a) => a.kind === "credit" && a.due_day).map((a) => [a.name, a.due_day!]));
+  const recs = allRecs.filter((r) => !dueDays.has(r.account));
+  const creditRecs = allRecs.filter((r) => dueDays.has(r.account)).map((r) => ({ r, dueDay: dueDays.get(r.account)! }));
+  const bills = await getBills(accounts);
   const t = totals(txs);
 
   const totalDays = daysBetween(period.start, period.end);
@@ -113,11 +125,11 @@ export async function getDashboard(now = new Date()) {
   const everyday = txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0);
   const oneOff = t.variable - everyday;
   const dailyPace = everyday / elapsedDays;
-  const fixedRemaining = fixedDue(recs, now, period.end);
+  const fixedRemaining = fixedDue(recs, now, period.end) + creditDue(bills, creditRecs, now, now, period.end);
   const balance = t.income - t.expense - t.invested;
 
   const next = shiftPeriod(period, 1);
-  const fixedNext = fixedDue(recs, next.start, next.end);
+  const fixedNext = fixedDue(recs, next.start, next.end) + creditDue(bills, creditRecs, now, next.start, next.end);
   const avgVariable = await averageVariable(period);
   // Without full past periods, assume this period's one-off spending repeats next period.
   const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end) + oneOff;
@@ -132,6 +144,8 @@ export async function getDashboard(now = new Date()) {
     elapsedDays,
     totalDays,
     fixedRemaining,
+    bills,
+    accounts,
     next: { salary: settings.salary_amount, savings: savingsNext },
     recent: txs.slice(0, 5),
     hasSalary: settings.salary_amount > 0,
