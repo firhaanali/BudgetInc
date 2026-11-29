@@ -2,7 +2,7 @@ import "server-only";
 import { getTransactions, totals, type Tx } from "./data";
 import { syncScheduled } from "./schedule";
 import { INVESTMENT } from "./categories";
-import { daysBetween, periodOf, shiftPeriod, wibParts, type Period } from "./time";
+import { daysBetween, periodOf, shiftPeriod, wibParts, type Period, periodDays } from "./time";
 
 const FOOD = "Makan & Minum";
 const FIXED = new Set(["Cicilan", "Tempat Tinggal", "Tagihan", "Langganan"]);
@@ -29,8 +29,8 @@ export async function getInsights(offset: number, now = new Date()) {
   const past = periods.slice(0, -1).filter((p) => p.txs.filter((t) => t.source !== "salary" && t.source !== "recurring").length >= MIN_TRACKED);
 
   const running = offset === 0;
-  const totalDays = daysBetween(period.start, period.end);
-  const days = running ? Math.max(1, daysBetween(period.start, now)) : totalDays;
+  const { total: totalDays, elapsed } = periodDays(period, now);
+  const days = running ? elapsed : totalDays;
 
   const t = totals(current.txs);
   const spending = current.txs.filter(isSpending);

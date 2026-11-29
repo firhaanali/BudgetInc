@@ -77,3 +77,13 @@ export function paydaysAround(now: Date, back = 13, forward = 2): string[] {
   }
   return out;
 }
+
+/** WIB calendar day number, so day counts stay stable for the whole day instead of drifting every second. */
+export const wibDay = (d: Date) => Math.floor((d.getTime() + WIB_OFFSET_MS) / DAY_MS);
+
+/** Whole calendar days in a period, how many have started (today included) and how many are left after today. */
+export function periodDays(p: Period, now: Date) {
+  const total = wibDay(p.end) - wibDay(p.start);
+  const elapsed = Math.min(total, Math.max(1, wibDay(now) - wibDay(p.start) + 1));
+  return { total, elapsed, remaining: total - elapsed };
+}

@@ -4,7 +4,7 @@ import { INVESTMENT } from "./categories";
 import { getAccountBalances } from "./accounts";
 import { creditDue, getBills } from "./credit";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
-import { daysBetween, periodOf, shiftPeriod, type Period } from "./time";
+import { periodOf, shiftPeriod, type Period, periodDays } from "./time";
 
 export type Tx = {
   id: number;
@@ -119,9 +119,7 @@ export async function getDashboard(now = new Date()) {
   const bills = await getBills(accounts);
   const t = totals(txs);
 
-  const totalDays = daysBetween(period.start, period.end);
-  const elapsedDays = Math.max(1, daysBetween(period.start, now));
-  const remainingDays = Math.max(0, totalDays - elapsedDays);
+  const { total: totalDays, elapsed: elapsedDays, remaining: remainingDays } = periodDays(period, now);
   const everyday = txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0);
   const dailyPace = everyday / elapsedDays;
   const fixedRemaining = fixedDue(recs, now, period.end) + creditDue(bills, creditRecs, now, now, period.end);
@@ -132,7 +130,7 @@ export async function getDashboard(now = new Date()) {
   const avgVariable = await averageVariable(period);
   // Without full past periods only everyday spending is projected; big one-off purchases are not assumed to repeat.
   // Spending that does repeat every month belongs in recurring debits.
-  const variableNext = avgVariable ?? dailyPace * daysBetween(next.start, next.end);
+  const variableNext = avgVariable ?? dailyPace * periodDays(next, next.start).total;
   const savingsNext = settings.salary_amount - fixedNext - variableNext;
 
   return {
@@ -142,6 +140,7 @@ export async function getDashboard(now = new Date()) {
     dailyPace,
     remainingDays,
     elapsedDays,
+    progress: Math.min(1, (now.getTime() - period.start.getTime()) / (period.end.getTime() - period.start.getTime())),
     totalDays,
     fixedRemaining,
     bills,

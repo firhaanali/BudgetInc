@@ -27,9 +27,9 @@ async function Dashboard() {
 
   const reviewIds = new Set(review.map((t) => t.id));
   const recent = d.recent.filter((t) => !reviewIds.has(t.id));
-  const day = Math.min(Math.ceil(d.elapsedDays), Math.round(d.totalDays));
+  const day = d.elapsedDays;
   const used = d.income > 0 ? Math.min(1, (d.expense + d.invested) / d.income) : 0;
-  const today = Math.min(1, d.elapsedDays / d.totalDays);
+  const today = d.progress;
 
   return (
     <div className="space-y-6">
@@ -55,7 +55,7 @@ async function Dashboard() {
           </div>
           <div>
             <dt className="text-white/60">Hari ke</dt>
-            <dd className="mt-0.5 text-sm tabular-nums">{day} / {Math.round(d.totalDays)}</dd>
+            <dd className="mt-0.5 text-sm tabular-nums">{day} / {d.totalDays}</dd>
           </div>
         </dl>
       </section>
