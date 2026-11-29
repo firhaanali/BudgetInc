@@ -7,36 +7,23 @@ import { formatDate, formatPeriod } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { QuickAdd } from "@/components/quick-add";
 
-export default function HomePage({ searchParams }: PageProps<"/">) {
+export default function HomePage() {
   return (
     <Suspense fallback={<PageLoading />}>
-      <Dashboard searchParams={searchParams} />
+      <Dashboard />
     </Suspense>
   );
 }
 
-async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+async function Dashboard() {
   await connection();
-  const [d, review, balances, sp] = await Promise.all([getDashboard(), getNeedsReview(), getAccountBalances(), searchParams]);
+  const [d, review, balances] = await Promise.all([getDashboard(), getNeedsReview(), getAccountBalances()]);
   const setBalances = balances.filter((b) => b.balance !== null);
   const totalBalance = setBalances.reduce((s, b) => s + b.balance!, 0);
 
   const day = Math.min(Math.ceil(d.elapsedDays), Math.round(d.totalDays));
   const used = d.income > 0 ? Math.min(1, (d.expense + d.invested) / d.income) : 0;
   const today = Math.min(1, d.elapsedDays / d.totalDays);
-
-  const pick = (name: unknown) => d.categories.find((c) => c.name === name)?.name;
-  const selected = pick(sp.cat) ?? pick("Makan & Minum") ?? d.categories[0]?.name;
-  const series = d.trend.map((p) => ({
-    start: p.start,
-    amount: p.categories.find((c) => c.name === selected)?.amount ?? 0,
-  }));
-  const max = Math.max(1, ...series.map((s) => s.amount));
-  const current = series.at(-1)!.amount;
-  // The current period is still running, so compare against the average of past periods, not the last one.
-  const past = series.slice(0, -1).filter((s) => s.amount > 0);
-  const average = past.length ? past.reduce((sum, s) => sum + s.amount, 0) / past.length : null;
-  const maxCat = d.categories[0]?.amount ?? 1;
 
   return (
     <div className="space-y-8">
@@ -115,47 +102,6 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
           )}
         </div>
       </Section>
-
-      {d.categories.length > 0 && selected && (
-        <Section title="Pengeluaran per kategori">
-          <div className="card">
-            <p className="text-sm">{selected}</p>
-            <p className="mt-1 flex items-baseline gap-2">
-              <Money value={current} className="text-2xl font-semibold tracking-tight" />
-              {average !== null && (
-                <span className="text-xs text-muted">rata-rata <Money value={average} /> per periode</span>
-              )}
-            </p>
-            <div className="mt-5 flex h-28 items-end gap-2">
-              {series.map((s, i) => (
-                <div key={i} className="flex h-full flex-1 flex-col justify-end gap-2">
-                  <div
-                    className={`rounded ${i === series.length - 1 ? "bg-accent" : "bg-soft"}`}
-                    style={{ height: `${Math.max(3, (s.amount / max) * 100)}%` }}
-                  />
-                  <span className="text-center font-mono text-[10px] text-muted">{formatDate(s.start).split(" ")[1]}</span>
-                </div>
-              ))}
-            </div>
-
-            <ul className="mt-5 border-t border-line pt-1">
-              {d.categories.map((c) => (
-                <li key={c.name}>
-                  <Link href={`/?cat=${encodeURIComponent(c.name)}`} scroll={false} className="block py-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className={c.name === selected ? "font-medium" : ""}>{c.name}</span>
-                      <Money value={c.amount} className="text-muted" />
-                    </div>
-                    <div className="mt-1.5 h-1 rounded-full bg-soft">
-                      <div className={`h-1 rounded-full ${c.name === selected ? "bg-accent" : "bg-ink/30"}`} style={{ width: `${(c.amount / maxCat) * 100}%` }} />
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Section>
-      )}
 
       <Section title="Terbaru" action={<Link href="/transactions" className="text-sm text-accent">Semua</Link>}>
         {d.recent.length === 0 ? (

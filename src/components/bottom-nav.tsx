@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { href: "/", label: "Beranda", icon: "M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" },
   { href: "/transactions", label: "Transaksi", icon: "M5 7h14M5 12h14M5 17h9" },
+  { href: "/analisis", label: "Analisis", icon: "M5 19V11M12 19V5M19 19v-6" },
+  { href: "/wishlist", label: "Wishlist", icon: "M12 19.5s-7.5-4.4-7.5-9.6A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 2.3c0 5.2-7.5 9.6-7.5 9.6z" },
   { href: "/otomatis", label: "Otomatis", icon: "M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4" },
 ];
 

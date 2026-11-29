@@ -1,0 +1,52 @@
+import "server-only";
+import { sql } from "./db";
+import { getDashboard } from "./data";
+import { getAccountBalances } from "./accounts";
+import { shiftPeriod } from "./time";
+
+export type WishItem = { id: number; name: string; price: number; need: boolean };
+
+export type Verdict =
+  | { kind: "now" }
+  | { kind: "wait"; periods: number; date: Date }
+  | { kind: "no" };
+
+const CUSHION_RATE = 0.1;
+const BIG_WANT_RATE = 0.3;
+
+/**
+ * Decides per item whether it fits the current finances. Items are funded in order
+ * (needs first, then cheapest), so two items that each fit alone are not both marked affordable.
+ */
+export async function getWishlist(now = new Date()) {
+  const [d, balances, items] = await Promise.all([
+    getDashboard(now),
+    getAccountBalances(),
+    sql<WishItem[]>`select id, name, price, need from wishlist where bought_at is null order by need desc, price, id`,
+  ]);
+
+  const known = balances.filter((b) => b.balance !== null);
+  const money = known.length ? known.reduce((s, b) => s + b.balance!, 0) : d.balance;
+  const cushion = Math.round(d.next.salary * CUSHION_RATE);
+  const spendable = Math.round(money - d.fixedRemaining - d.dailyPace * d.remainingDays - cushion);
+  const surplus = d.hasSalary ? d.next.savings : 0;
+
+  // Running total of everything above it in the list, so items are funded in order.
+  let committed = 0;
+  const list = items.map((item) => {
+    committed += item.price;
+    let verdict: Verdict;
+    if (committed <= spendable) {
+      verdict = { kind: "now" };
+    } else if (surplus > 0) {
+      const periods = Math.max(1, Math.ceil((committed - spendable) / surplus));
+      verdict = { kind: "wait", periods, date: shiftPeriod(d.period, periods).start };
+    } else {
+      verdict = { kind: "no" };
+    }
+    const bigWant = !item.need && d.next.salary > 0 && item.price > d.next.salary * BIG_WANT_RATE;
+    return { ...item, verdict, bigWant };
+  });
+
+  return { spendable, money, usesBalances: known.length > 0, cushion, surplus, nextPayday: d.period.end, items: list };
+}

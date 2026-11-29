@@ -16,7 +16,8 @@ export async function resolveAccount(name: unknown, known: string[], { create = 
   if (typeof name !== "string") return null;
   // Account names end up in the AI prompt, so keep them to plain short words.
   const clean = name.replace(/[^\p{L}\p{N} .&-]/gu, "").trim().replace(/\s+/g, " ").slice(0, 24);
-  if (!clean) return null;
+  // A name needs a letter, so amounts or account numbers the AI picks up never become accounts.
+  if (!/\p{L}/u.test(clean)) return null;
   const match = known.find((k) => k.toLowerCase() === clean.toLowerCase());
   if (match) return match;
   if (!create || known.length >= MAX_ACCOUNTS) return null;
