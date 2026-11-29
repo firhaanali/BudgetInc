@@ -12,6 +12,7 @@ describe("proxy matcher", () => {
     "/api/summary",
     "/api/cron/reminders",
     "/sw.js",
+    "/offline.html",
     "/splash/1170x2532.png",
     "/manifest.webmanifest",
     "/icon-192.png",

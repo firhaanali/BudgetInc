@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { startupImages } from "@/lib/splash";
 import { LaunchScreen } from "@/components/launch-screen";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="id" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <LaunchScreen />
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>

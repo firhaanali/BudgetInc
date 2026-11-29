@@ -1,4 +1,5 @@
 import "server-only";
+import { sql } from "./db";
 import { getDashboard, getNeedsReview, getSettings } from "./data";
 import { getRecurring, occurrences } from "./schedule";
 import { getBudgetStatus } from "./budgets";
@@ -99,4 +100,18 @@ export async function sendDailyReminders(now = new Date()) {
   }
 
   await checkBudgetAlerts(now);
+}
+
+/** Evening nudge when nothing was written down today; automatic salary and debits do not count. */
+export async function sendEveningReminder(now = new Date()) {
+  const { year, month, day } = wibParts(now);
+  const [row] = await sql<{ n: number }[]>`
+    select count(*)::int as n from transactions
+    where source in ('manual', 'ai', 'email') and created_at >= ${wibDate(year, month, day)}`;
+  if (row.n > 0) return;
+  await notifyOnce(`log:${dateKey(now)}`, {
+    title: "Belum ada catatan hari ini",
+    body: "Ada pengeluaran hari ini? Catat sekarang selagi ingat",
+    url: "/",
+  });
 }

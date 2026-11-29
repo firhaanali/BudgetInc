@@ -33,13 +33,23 @@ export async function unlock(_: FormState, form: FormData): Promise<FormState> {
   redirect("/");
 }
 
-export async function quickAdd(_: FormState, form: FormData): Promise<FormState> {
+const QUEUE_MAX_AGE = 7 * 24 * 3600_000;
+
+/**
+ * Records a typed note. `key` identifies the note on the phone so a retry after a dropped connection is not saved twice;
+ * `typedAt` is when it was typed, so a note queued offline keeps its own time and "kemarin" still means the right day.
+ */
+export async function quickAdd(text: string, key?: string, typedAt?: number): Promise<FormState & { retry?: boolean }> {
   await requireSession();
-  const text = str(form, "text");
+  text = String(text ?? "").trim();
   if (!text) return { message: "Tulis dulu, misal: makan 25rb" };
+  const nowMs = Date.now();
+  const at = typeof typedAt === "number" && typedAt <= nowMs && typedAt > nowMs - QUEUE_MAX_AGE ? new Date(typedAt) : new Date(nowMs);
+  const noteKey = typeof key === "string" && /^[\w-]{8,64}$/.test(key) ? key : undefined;
   try {
-    const r = await ingest(text, "ai");
+    const r = await ingest(text, "ai", { now: at, key: noteKey });
     revalidatePath("/", "layout");
+    if (r.duplicate) return { ok: true, message: "Catatan ini sudah tercatat" };
     if (r.created.length === 0) return { message: "AI tidak menemukan nominal. Coba tulis seperti: bensin 30rb" };
     const list = r.created.map((t) => `${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}`).join(", ");
     const review = r.created.some((t) => t.needs_review) ? ". Lengkapi detailnya di bagian Perlu dilengkapi" : "";
@@ -58,7 +68,7 @@ export async function quickAdd(_: FormState, form: FormData): Promise<FormState>
     return { ok: true, message: `Tercatat: ${list}${review}${warn}${past}` };
   } catch (err) {
     console.error("quickAdd failed", err);
-    return { message: "AI sedang tidak bisa dihubungi. Coba lagi atau tambah manual." };
+    return { retry: true, message: "AI sedang tidak bisa dihubungi. Coba lagi atau tambah manual." };
   }
 }
 
@@ -284,7 +294,7 @@ export async function scanReceipt(image: string, note: string): Promise<FormStat
     return { message: "Foto tidak bisa dibaca, coba ambil ulang" };
   }
   try {
-    const r = await ingest(note.trim().slice(0, 200), "ai", new Date(), image);
+    const r = await ingest(note.trim().slice(0, 200), "ai", { image });
     revalidatePath("/", "layout");
     if (r.duplicate) return { message: "Struk ini sudah pernah dicatat" };
     const t = r.created[0];

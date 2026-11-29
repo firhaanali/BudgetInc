@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { quickAdd, scanReceipt, type FormState } from "@/app/actions";
+import { dequeue, enqueue, newNote, readQueue, subscribeQueue, type QueuedNote } from "@/lib/note-queue";
 import { Icon } from "./icons";
 
 const MAX_SIDE = 1600;
@@ -19,18 +20,89 @@ async function shrink(file: File): Promise<string> {
 }
 
 export function QuickAdd() {
-  const [textState, action, textPending] = useActionState(quickAdd, undefined);
+  const [textState, setTextState] = useState<FormState>(undefined);
+  const [textPending, startText] = useTransition();
   const [photoState, setPhotoState] = useState<FormState>(undefined);
   const [photoPending, startPhoto] = useTransition();
   const [last, setLast] = useState<"text" | "photo">("text");
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const flushing = useRef(false);
+  const waiting = useSyncExternalStore(subscribeQueue, () => readQueue().length, () => 0);
   const pending = textPending || photoPending;
   const state = last === "photo" ? photoState : textState;
 
+  const keepOffline = (note: QueuedNote) => {
+    if (enqueue(note)) {
+      formRef.current?.reset();
+      setTextState({ ok: true, message: "Tidak ada sinyal. Catatan disimpan di HP dan dikirim otomatis saat online" });
+    } else {
+      setTextState({ message: "Tidak ada sinyal dan catatan tidak bisa disimpan. Coba lagi nanti" });
+    }
+  };
+
+  // Sends notes typed without signal, oldest first, and stops at the first one that still cannot go through.
+  const flush = useCallback(async () => {
+    if (flushing.current || !navigator.onLine) return;
+    const list = readQueue();
+    if (!list.length) return;
+    flushing.current = true;
+    let sent = 0;
+    let unreadable = 0;
+    try {
+      for (const note of list) {
+        const r = await quickAdd(note.text, note.key, note.at);
+        if (r?.retry) break;
+        dequeue(note.key);
+        if (r?.ok) sent++;
+        else unreadable++;
+      }
+    } catch {
+      // Still offline in practice; the rest stays queued for the next try.
+    } finally {
+      flushing.current = false;
+    }
+    if (sent || unreadable) {
+      setLast("text");
+      setTextState({
+        ok: unreadable === 0,
+        message: [sent && `${sent} catatan tertunda sudah tercatat`, unreadable && `${unreadable} tidak terbaca nominalnya`]
+          .filter(Boolean)
+          .join(", "),
+      });
+    }
+  }, []);
+
   useEffect(() => {
-    if (textState?.ok) formRef.current?.reset();
-  }, [textState]);
+    const onVisible = () => document.visibilityState === "visible" && flush();
+    // Right after the page settles, send anything left from the last time without signal.
+    const first = setTimeout(flush, 0);
+    window.addEventListener("online", flush);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(first);
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [flush]);
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLast("text");
+    const text = String(new FormData(e.currentTarget).get("text") ?? "").trim();
+    if (!text) return setTextState({ message: "Tulis dulu, misal: makan 25rb" });
+    const note = newNote(text);
+    if (!navigator.onLine) return keepOffline(note);
+    startText(async () => {
+      try {
+        const r = await quickAdd(note.text, note.key, note.at);
+        setTextState(r);
+        if (r?.ok) formRef.current?.reset();
+      } catch {
+        keepOffline(note);
+      }
+    });
+  };
 
   const onPhoto = (file: File | undefined) => {
     if (!file) return;
@@ -43,14 +115,14 @@ export function QuickAdd() {
         setPhotoState(result);
         if (result?.ok) formRef.current?.reset();
       } catch {
-        setPhotoState({ message: "Foto tidak bisa dibuka, coba lagi" });
+        setPhotoState({ message: navigator.onLine ? "Foto tidak bisa dibuka, coba lagi" : "Foto struk butuh sinyal. Coba lagi saat online" });
       }
       if (fileRef.current) fileRef.current.value = "";
     });
   };
 
   return (
-    <form ref={formRef} action={action} onSubmit={() => setLast("text")}>
+    <form ref={formRef} onSubmit={onSubmit}>
       <div className="relative">
         <button
           type="button"
@@ -79,6 +151,12 @@ export function QuickAdd() {
           {pending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name="send" />}
         </button>
       </div>
+      {waiting > 0 && !pending && (
+        <p className="mt-2 flex items-center gap-1.5 px-1 text-sm text-muted" role="status">
+          <span className="h-1.5 w-1.5 rounded-full bg-muted" />
+          {waiting} catatan menunggu sinyal
+        </p>
+      )}
       {state?.message && (
         <p className={`mt-2 px-1 text-sm ${state.ok ? "text-income" : "text-expense"}`} role="status">{state.message}</p>
       )}

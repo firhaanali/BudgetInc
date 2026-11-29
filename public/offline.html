@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121210" media="(prefers-color-scheme: dark)">
+<title>BudgetInc</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f4ef; --surface:#fff; --ink:#1c1b18; --muted:#6f6c63; --line:#e4e1d8; --accent:#1f6b4a; --accent-ink:#fff; --income:#1f6b4a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121210; --surface:#1c1c19; --ink:#ecebe6; --muted:#9a978d; --line:#2d2c28; --accent:#4fae82; --accent-ink:#0d1a13; --income:#5cbf8f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); -webkit-tap-highlight-color:transparent;
+    font:16px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  main { max-width: 32rem; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0; color: var(--muted); font-size: 15px; }
+  form { position: relative; margin-top: 24px; }
+  input { width:100%; height:48px; border-radius:16px; border:1px solid var(--line); background:var(--surface); color:var(--ink);
+    font-size:16px; padding:0 52px 0 14px; outline:none; }
+  input:focus { border-color: var(--accent); }
+  button { font: inherit; cursor: pointer; }
+  .send { position:absolute; top:6px; right:6px; width:36px; height:36px; border:0; border-radius:12px; background:var(--accent); color:var(--accent-ink);
+    display:flex; align-items:center; justify-content:center; }
+  .status { margin-top: 8px; padding: 0 4px; font-size: 14px; color: var(--income); min-height: 20px; }
+  .card { margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 16px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:12px 0; font-size:15px; border-top:1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .retry { margin-top: 24px; width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tidak ada sinyal</h1>
+  <p>Catatan tetap bisa ditulis. Semuanya disimpan di HP dan dicatat otomatis begitu app online lagi</p>
+  <form id="f">
+    <input id="t" name="text" aria-label="Catat cepat" placeholder="Catat: makan 25rb cash" autocomplete="off" enterkeyhint="send">
+    <button class="send" aria-label="Simpan">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+  <div class="status" id="s" role="status"></div>
+  <div class="card" id="list" hidden></div>
+  <button class="retry" id="r">Coba buka app</button>
+</main>
+<script>
+  // Same storage format as src/lib/note-queue.ts.
+  var KEY = "budgetinc:queue";
+  var MAX_AGE = 7 * 24 * 3600 * 1000;
+  function read() {
+    try {
+      var list = JSON.parse(localStorage.getItem(KEY) || "[]");
+      return Array.isArray(list) ? list.filter(function (n) { return n && typeof n.text === "string" && n.at > Date.now() - MAX_AGE; }) : [];
+    } catch (e) { return []; }
+  }
+  function time(at) {
+    return new Date(at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+  }
+  function render() {
+    var list = read(), box = document.getElementById("list");
+    box.hidden = list.length === 0;
+    box.replaceChildren.apply(box, list.map(function (n) {
+      var row = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span");
+      row.className = "row"; a.textContent = n.text; b.textContent = time(n.at);
+      row.append(a, b); return row;
+    }));
+  }
+  document.getElementById("f").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = document.getElementById("t"), status = document.getElementById("s"), text = input.value.trim();
+    if (!text) return;
+    try {
+      var list = read();
+      list.push({ key: crypto.randomUUID(), text: text.slice(0, 1000), at: Date.now() });
+      localStorage.setItem(KEY, JSON.stringify(list));
+      input.value = "";
+      status.textContent = "Tersimpan di HP";
+    } catch (err) {
+      status.textContent = "Tidak bisa menyimpan di HP ini";
+    }
+    render();
+  });
+  function reopen() { location.replace("/"); }
+  document.getElementById("r").addEventListener("click", reopen);
+  window.addEventListener("online", reopen);
+  render();
+</script>
+</body>
+</html>

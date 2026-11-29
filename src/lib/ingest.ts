@@ -27,14 +27,19 @@ const THREE_DAYS = 3 * 24 * 3600_000;
  * Parses free text or a bank email with AI and records the transactions.
  * Bank emails for auto-debits and salary are skipped when the scheduler already recorded them.
  */
-export async function ingest(input: string, source: "ai" | "email", now = new Date(), image?: string): Promise<IngestResult> {
+export async function ingest(
+  input: string,
+  source: "ai" | "email",
+  { now = new Date(), image, key }: { now?: Date; image?: string; key?: string } = {},
+): Promise<IngestResult> {
   await syncScheduled(now);
   const text = source === "email" ? cleanEmail(input) : input.trim().slice(0, 1000) || (image ? "Foto struk" : "");
   if (!text) return { created: [], skipped: [] };
 
-  // The same email or the same photo is recorded only once.
+  // The same email, photo, or note sent again by the phone (e.g. after a dropped connection) is recorded only once.
   const hash = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
-  const emailKey = source === "email" ? "email:" + hash(text) : image ? "receipt:" + hash(image) : null;
+  const emailKey =
+    source === "email" ? "email:" + hash(text) : image ? "receipt:" + hash(image) : key ? "note:" + hash(key) : null;
   if (emailKey) {
     const [seen] = await sql`select 1 from transactions where dedupe_key like ${emailKey + ":%"} limit 1`;
     if (seen) return { created: [], skipped: [], duplicate: true };

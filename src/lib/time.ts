@@ -14,6 +14,7 @@ export function wibParts(d: Date) {
     month: w.getUTCMonth(),
     day: w.getUTCDate(),
     weekday: w.getUTCDay(),
+    hour: w.getUTCHours(),
   };
 }
 
