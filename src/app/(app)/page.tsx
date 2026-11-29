@@ -32,66 +32,66 @@ async function Dashboard() {
   const today = Math.min(1, d.elapsedDays / d.totalDays);
 
   return (
-    <div className="space-y-8">
-      <header>
-        <p className="text-sm text-muted">{setBalances.length ? "Saldo semua rekening" : "Sisa uang periode ini"}</p>
-        <Money value={setBalances.length ? totalBalance : d.balance} className="mt-1 block text-[40px] leading-tight font-semibold tracking-tight" />
-        {setBalances.length > 0 ? (
-          <Link href="/atur#rekening" className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-            {setBalances.map((b) => (
-              <span key={b.name} className="flex justify-between gap-2">
-                <span className="truncate text-muted">{b.name}</span>
-                <Money value={b.balance!} />
-              </span>
-            ))}
-          </Link>
-        ) : (
-          <Link href="/atur#rekening" className="mt-1 inline-block text-sm text-accent">Isi saldo rekening</Link>
-        )}
-        {[...billsByAccount.entries()].map(([name, b]) => (
-          <p key={name} className="mt-2 text-sm text-muted">
-            Tagihan {name} <Money value={b.amount} className="text-ink" />, jatuh tempo {formatDate(b.due)}
-          </p>
-        ))}
-
-        <div className="relative mt-6 h-2 rounded-full bg-soft" aria-hidden>
-          <div className="h-2 rounded-full bg-ink/80" style={{ width: `${used * 100}%` }} />
-          <div className="absolute -top-1 h-4 w-0.5 rounded-full bg-accent" style={{ left: `calc(${today * 100}% - 1px)` }} />
+    <div className="space-y-6">
+      <section className="hero p-5">
+        <p className="text-sm text-white/70">{setBalances.length ? "Saldo" : "Sisa uang periode ini"}</p>
+        <Money value={setBalances.length ? totalBalance : d.balance} className="mt-1 block text-[34px] leading-tight font-semibold tracking-tight" />
+        <div className="mt-5 flex justify-between text-xs text-white/70 tabular-nums">
+          <span>{formatPeriod(d.period)}</span>
+          <span>gajian {formatDate(d.period.end)}</span>
         </div>
-        <div className="mt-2 flex justify-between text-xs text-muted tabular-nums">
-          <span>{formatPeriod(d.period)} · hari ke-{day}</span>
-          <span>Terpakai {Math.round(used * 100)}%</span>
+        <div className="relative mt-2 h-1.5 rounded-full bg-white/15" aria-hidden>
+          <div className="h-1.5 rounded-full bg-white/80" style={{ width: `${used * 100}%` }} />
+          <div className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-[#9be3bf]" style={{ left: `calc(${today * 100}% - 1px)` }} />
         </div>
-
-        <dl className={`mt-4 grid gap-4 border-t border-line pt-4 text-sm ${d.invested > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
+        <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
           <div>
-            <dt className="text-muted">Masuk</dt>
-            <dd><Money value={d.income} /></dd>
+            <dt className="text-white/60">Masuk</dt>
+            <dd className="mt-0.5 text-sm"><Money value={d.income} /></dd>
           </div>
           <div>
-            <dt className="text-muted">Keluar</dt>
-            <dd><Money value={d.expense} /></dd>
+            <dt className="text-white/60">Keluar</dt>
+            <dd className="mt-0.5 text-sm"><Money value={d.expense} /></dd>
           </div>
-          {d.invested > 0 && (
-            <div>
-              <dt className="text-muted">Investasi</dt>
-              <dd><Money value={d.invested} /></dd>
-            </div>
-          )}
+          <div>
+            <dt className="text-white/60">Hari ke</dt>
+            <dd className="mt-0.5 text-sm tabular-nums">{day} / {Math.round(d.totalDays)}</dd>
+          </div>
         </dl>
-      </header>
+      </section>
+
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+        {setBalances.map((b) => (
+          <Link key={b.name} href="/atur/rekening" className="w-32 shrink-0 rounded-2xl border border-line bg-surface px-3 py-3">
+            <p className="truncate text-xs text-muted">{b.name}</p>
+            <Money value={b.balance!} className="mt-1 block text-sm" />
+          </Link>
+        ))}
+        {[...billsByAccount.entries()].map(([name, b]) => (
+          <Link key={name} href="/atur/rekening" className="w-36 shrink-0 rounded-2xl border border-line bg-surface px-3 py-3">
+            <p className="truncate text-xs text-muted">{name}</p>
+            <Money value={b.amount} className="mt-1 block text-sm text-expense" />
+            <p className="text-[11px] text-muted">tempo {formatDate(b.due)}</p>
+          </Link>
+        ))}
+        {setBalances.length === 0 && (
+          <Link href="/atur/rekening" className="flex h-[60px] shrink-0 items-center rounded-2xl border border-dashed border-line px-4 text-sm text-accent">
+            Isi saldo rekening
+          </Link>
+        )}
+      </div>
 
       <QuickAdd />
 
       {review.length > 0 && (
-        <Section title="Perlu dilengkapi">
+        <Section title={`Perlu dilengkapi · ${review.length}`}>
           <div className="card divide-y divide-line py-0">{review.map((t) => <TxRow key={t.id} tx={t} showDay />)}</div>
         </Section>
       )}
 
-      <Section title="Terbaru" action={<Link href="/transactions" className="text-sm text-accent">Riwayat</Link>}>
+      <Section title="Terbaru" action={<Link href="/transactions" className="text-sm text-accent">Semua</Link>}>
         {recent.length === 0 ? (
-          <p className="text-sm text-muted">Belum ada transaksi di periode ini</p>
+          <p className="px-1 text-sm text-muted">Belum ada transaksi</p>
         ) : (
           <div className="card divide-y divide-line py-0">{recent.map((t) => <TxRow key={t.id} tx={t} showDay />)}</div>
         )}

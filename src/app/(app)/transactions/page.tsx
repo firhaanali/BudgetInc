@@ -40,24 +40,30 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
     <div className="space-y-6">
       <PeriodHeader period={period} offset={offset} view="transactions" now={now} />
 
-      <div className="space-y-1 text-sm text-muted tabular-nums">
-        <p>
-          Masuk <Money value={income} className="text-ink" /> · Keluar <Money value={expense} className="text-ink" />
-          {invested > 0 && <> · Investasi <Money value={invested} className="text-ink" /></>}
-        </p>
-        {byAccount.size > 0 && (
-          <p className="text-xs">
-            {[...byAccount.entries()].map(([a, v], i) => (
-              <span key={a}>{i > 0 && " · "}{a} <Money value={v} /></span>
-            ))}
-          </p>
-        )}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl border border-line bg-surface p-3">
+          <p className="text-xs text-muted">Masuk</p>
+          <Money value={income} className="mt-0.5 block text-[15px] font-medium text-income" />
+        </div>
+        <div className="rounded-2xl border border-line bg-surface p-3">
+          <p className="text-xs text-muted">Keluar{invested > 0 ? " + investasi" : ""}</p>
+          <Money value={expense + invested} className="mt-0.5 block text-[15px] font-medium" />
+        </div>
       </div>
+      {byAccount.size > 0 && (
+        <div className="no-scrollbar -mx-4 -mt-3 flex gap-2 overflow-x-auto px-4">
+          {[...byAccount.entries()].map(([a, v]) => (
+            <span key={a} className="chip shrink-0 tabular-nums">
+              {a} <Money value={v} className="text-ink" />
+            </span>
+          ))}
+        </div>
+      )}
 
       {txs.length === 0 && <p className="py-8 text-center text-sm text-muted">Tidak ada transaksi</p>}
       {[...groups.entries()].map(([day, list]) => (
         <section key={day}>
-          <h2 className="mb-2 text-sm font-medium text-muted">{day}</h2>
+          <h2 className="mb-2 px-1 text-[13px] font-medium text-muted">{day}</h2>
           <div className="card divide-y divide-line py-0">{list.map((t) => <TxRow key={t.id} tx={t} />)}</div>
         </section>
       ))}

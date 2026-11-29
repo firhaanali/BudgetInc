@@ -66,3 +66,14 @@ export function startOfWibDay(d: Date) {
   const { year, month, day } = wibParts(d);
   return wibDate(year, month, day);
 }
+
+/** Payday dates as WIB "YYYY-MM-DD", for marking calendars. Call after holidays are loaded. */
+export function paydaysAround(now: Date, back = 13, forward = 2): string[] {
+  const { year, month } = wibParts(now);
+  const out: string[] = [];
+  for (let i = -back; i <= forward; i++) {
+    const p = wibParts(payday(year, month + i));
+    out.push(`${p.year}-${String(p.month + 1).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`);
+  }
+  return out;
+}

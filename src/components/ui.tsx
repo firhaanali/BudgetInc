@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatRp } from "@/lib/format";
 import type { Tx } from "@/lib/data";
+import { CategoryBadge, Icon } from "./icons";
 
 export function Money({ value, signed, className = "" }: { value: number; signed?: "income" | "expense"; className?: string }) {
   const color = signed === "income" ? "text-income" : "";
@@ -13,52 +14,64 @@ const dayFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day:
 
 export function TxRow({ tx, showDay }: { tx: Tx; showDay?: boolean }) {
   const when = showDay ? dayFmt.format(tx.occurred_at) : timeFmt.format(tx.occurred_at);
-  if (tx.type === "transfer") {
-    return (
-      <Link href={`/transactions/${tx.id}`} className="flex h-14 items-center justify-between gap-3 transition-colors active:bg-soft">
-        <div className="min-w-0">
-          <p className="truncate">{tx.account ?? "?"} → {tx.to_account ?? "?"}</p>
-          <p className="truncate text-xs text-muted">
-            {[tx.note || "Pindah dana", when].join(" · ")}
-            {tx.needs_review && <span className="text-accent"> · lengkapi</span>}
-          </p>
-        </div>
-        <span className="shrink-0 text-muted tabular-nums">{formatRp(tx.amount)}</span>
-      </Link>
-    );
-  }
+  const transfer = tx.type === "transfer";
+  const title = transfer ? `${tx.account ?? "?"} → ${tx.to_account ?? "?"}` : tx.note || tx.category;
+  const meta = transfer ? [tx.note, when] : [tx.merchant, tx.account, when];
   return (
-    <Link href={`/transactions/${tx.id}`} className="flex h-14 items-center justify-between gap-3 transition-colors active:bg-soft">
-      <div className="min-w-0">
-        <p className="truncate">
-          {tx.note || tx.category}
-          {tx.merchant && <span className="text-muted"> · {tx.merchant}</span>}
-        </p>
+    <Link href={`/transactions/${tx.id}`} className="flex h-16 items-center gap-3 transition-colors active:bg-soft">
+      <CategoryBadge name={tx.category} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px]">{title}</p>
         <p className="truncate text-xs text-muted">
-          {[tx.category, tx.account, when].filter(Boolean).join(" · ")}
-          {tx.needs_review && <span className="text-accent"> · lengkapi</span>}
+          {tx.needs_review ? <span className="text-accent">Lengkapi · </span> : null}
+          {meta.filter(Boolean).join(" · ")}
         </p>
       </div>
-      <Money value={tx.amount} signed={tx.type === "income" ? "income" : "expense"} className="shrink-0" />
+      {transfer ? (
+        <span className="shrink-0 text-[15px] text-muted tabular-nums">{formatRp(tx.amount)}</span>
+      ) : (
+        <Money value={tx.amount} signed={tx.type === "income" ? "income" : "expense"} className="shrink-0 text-[15px]" />
+      )}
     </Link>
   );
 }
 
-export function PageTitle({ children }: { children: React.ReactNode }) {
+export function PageTitle({ children, back }: { children: React.ReactNode; back?: string }) {
   return (
-    <h1 className="mb-6 text-xl font-semibold tracking-tight">{children}</h1>
+    <div className="mb-5 flex items-center gap-1">
+      {back && (
+        <Link href={back} aria-label="Kembali" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-lg text-muted active:bg-soft">
+          <Icon name="back" className="h-5 w-5" />
+        </Link>
+      )}
+      <h1 className="text-xl font-semibold tracking-tight">{children}</h1>
+    </div>
   );
 }
 
 export function Section({ title, action, children, id }: { title: string; action?: React.ReactNode; children: React.ReactNode; id?: string }) {
   return (
     <section id={id} className="scroll-mt-6">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-muted">{title}</h2>
+      <div className="mb-2 flex items-baseline justify-between px-1">
+        <h2 className="text-[13px] font-medium text-muted">{title}</h2>
         {action}
       </div>
       {children}
     </section>
+  );
+}
+
+/** A tappable settings-style row: icon, label, value and chevron. */
+export function NavRow({ href, icon, label, value }: { href: string; icon: string; label: string; value?: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex h-14 items-center gap-3 transition-colors active:bg-soft">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-soft text-muted">
+        <Icon name={icon} />
+      </span>
+      <span className="flex-1 text-[15px]">{label}</span>
+      {value && <span className="text-sm text-muted tabular-nums">{value}</span>}
+      <Icon name="chevron" className="h-4 w-4 text-muted" />
+    </Link>
   );
 }
 

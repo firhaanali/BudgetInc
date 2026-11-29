@@ -12,6 +12,8 @@
   --income: #1f6b4a;
   --expense: #b0412a;
   --soft: #ecebe4;
+  --hero: #1d4332;
+  --hero-deep: #163527;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,6 +28,8 @@
     --income: #5cbf8f;
     --expense: #e27a62;
     --soft: #262622;
+    --hero: #1c3a2c;
+    --hero-deep: #142a20;
   }
 }
 
@@ -40,6 +44,7 @@
   --color-income: var(--income);
   --color-expense: var(--expense);
   --color-soft: var(--soft);
+  --color-hero: var(--hero);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -56,18 +61,37 @@ body {
 
 @layer components {
   .field {
-    @apply h-12 w-full rounded-xl border border-line bg-surface px-4 text-[16px] outline-none transition-colors focus:border-accent;
+    @apply h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-[16px] outline-none transition-colors focus:border-accent;
   }
   .label {
-    @apply mb-1.5 block text-sm text-muted;
+    @apply mb-1 block text-xs text-muted;
   }
   .btn {
-    @apply inline-flex h-12 items-center justify-center rounded-xl bg-accent px-4 font-medium text-accent-ink transition-opacity active:opacity-80 disabled:opacity-50;
+    @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[15px] font-medium text-accent-ink transition-opacity active:opacity-80 disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-sm font-medium text-accent-ink transition-opacity active:opacity-80 disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex h-12 items-center justify-center rounded-xl border border-line px-4 font-medium transition-colors active:bg-soft;
+    @apply inline-flex h-11 items-center justify-center rounded-xl border border-line px-4 text-[15px] font-medium transition-colors active:bg-soft;
   }
   .card {
-    @apply rounded-2xl border border-line bg-surface px-5 py-5;
+    @apply rounded-2xl border border-line bg-surface px-4 py-4;
+  }
+  .hero {
+    @apply rounded-3xl text-white;
+    background: linear-gradient(160deg, var(--hero), var(--hero-deep));
+  }
+  .chip {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm text-muted transition-colors;
+  }
+  .chip[data-on="true"] {
+    @apply border-accent bg-accent text-accent-ink;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

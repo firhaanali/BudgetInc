@@ -5,6 +5,7 @@ import { getInsights } from "@/lib/insights";
 import { formatDate, formatRp } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { PeriodHeader } from "@/components/period-header";
+import { Icon } from "@/components/icons";
 
 export default function AnalisisPage({ searchParams }: PageProps<"/analisis">) {
   return (
@@ -37,59 +38,50 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   const max = Math.max(1, ...series.map((s) => s.amount));
   const maxCat = d.categories[0]?.amount ?? 1;
 
-  const notes: string[] = [];
   const top = d.categories[0];
-  if (top) notes.push(`Paling banyak untuk ${top.name}, ${Math.round(top.share * 100)}% dari pengeluaran`);
-  if (d.variableTop && d.variableTop.name !== top?.name) {
-    notes.push(`Di luar cicilan dan tagihan, paling banyak untuk ${d.variableTop.name} (${formatRp(d.variableTop.amount)})`);
-  }
+  const notes: string[] = [];
   if (d.food.count > 0 && d.food.pastPerDay) {
     const diff = pct(d.food.perDay, d.food.pastPerDay);
-    if (Math.abs(diff) >= 5) notes.push(`Makan per hari ${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)}% dari periode sebelumnya`);
+    if (Math.abs(diff) >= 5) notes.push(`Makan per hari ${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)}% dari periode lalu`);
   }
-  if (d.food.projected) notes.push(`Kalau begini terus, makan habis sekitar ${formatRp(d.food.projected)} periode ini`);
-  if (d.peakDay) notes.push(`Paling boros di hari ${d.peakDay.name}`);
   if (d.pastAverage && !d.running) {
     const diff = pct(d.total, d.pastAverage);
-    if (Math.abs(diff) >= 5) notes.push(`Total pengeluaran ${diff > 0 ? "lebih besar" : "lebih kecil"} ${Math.abs(diff)}% dari rata-rata`);
+    if (Math.abs(diff) >= 5) notes.push(`Total ${diff > 0 ? "lebih besar" : "lebih kecil"} ${Math.abs(diff)}% dari rata-rata`);
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PeriodHeader period={d.period} offset={offset} view="analisis" now={new Date()} />
 
-      <div>
-        <p className="text-sm text-muted">Pengeluaran{d.running ? ` ${Math.ceil(d.days)} hari pertama` : ""}</p>
+      <div className="px-1">
+        <p className="text-sm text-muted">Pengeluaran{d.running ? ` ${Math.ceil(d.days)} hari` : ""}</p>
         <Money value={d.total} className="mt-1 block text-[32px] leading-tight font-semibold tracking-tight" />
-        {d.pastAverage !== null && (
-          <p className="text-xs text-muted">rata-rata <Money value={d.pastAverage} /> per periode</p>
-        )}
-        {d.invested > 0 && <p className="text-xs text-muted">Investasi <Money value={d.invested} />, tidak dihitung pengeluaran</p>}
+        <p className="text-xs text-muted">
+          {d.pastAverage !== null && <>rata-rata <Money value={d.pastAverage} /> per periode</>}
+          {d.pastAverage !== null && d.invested > 0 && " · "}
+          {d.invested > 0 && <>investasi <Money value={d.invested} /></>}
+        </p>
       </div>
 
-      {notes.length > 0 && (
-        <Section title="Ringkasan">
-          <ul className="card space-y-3 text-sm">
-            {notes.map((n) => (
-              <li key={n} className="flex gap-3">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                <span>{n}</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
+      {d.total > 0 && (
+        <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
+          {top && (
+            <Tile icon={top.name} label="Terbanyak" value={top.name} sub={`${Math.round(top.share * 100)}% · ${formatRp(top.amount)}`} />
+          )}
+          {d.food.count > 0 && (
+            <Tile icon="Makan & Minum" label="Makan per hari" value={formatRp(d.food.perDay)} sub={`${d.food.count}× · ${formatRp(d.food.perMeal)}/beli`} />
+          )}
+          {d.food.projected !== null && d.food.count > 0 && (
+            <Tile icon="calendar" label="Makan sampai gajian" value={formatRp(d.food.projected)} sub="kalau begini terus" />
+          )}
+          {d.variableTop && d.variableTop.name !== top?.name ? (
+            <Tile icon={d.variableTop.name} label="Di luar rutin" value={d.variableTop.name} sub={formatRp(d.variableTop.amount)} />
+          ) : d.peakDay ? (
+            <Tile icon="clock" label="Paling boros" value={d.peakDay.name} sub={formatRp(d.peakDay.amount)} />
+          ) : null}
+        </div>
       )}
-
-      {d.food.count > 0 && (
-        <Section title="Makan & Minum">
-          <dl className="card grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
-            <Stat label="Total" value={<Money value={d.food.total} />} />
-            <Stat label="Per hari" value={<Money value={d.food.perDay} />} />
-            <Stat label="Sekali beli" value={<Money value={d.food.perMeal} />} />
-            <Stat label="Jumlah" value={`${d.food.count} kali`} />
-          </dl>
-        </Section>
-      )}
+      {notes.length > 0 && <p className="px-1 text-sm text-muted">{notes.join(" · ")}</p>}
 
       {selected && (
         <Section title="Per kategori">
@@ -146,11 +138,15 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   );
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+function Tile({ icon, label, value, sub }: { icon: string; label: string; value: string; sub: string }) {
   return (
-    <div>
-      <dt className="text-muted">{label}</dt>
-      <dd className="mt-0.5 text-base">{value}</dd>
+    <div className="rounded-2xl border border-line bg-surface p-3">
+      <div className="flex items-center gap-1.5 text-xs text-muted">
+        <Icon name={icon} className="h-3.5 w-3.5" />
+        {label}
+      </div>
+      <p className="mt-1.5 truncate text-[15px] font-medium tabular-nums">{value}</p>
+      <p className="truncate text-xs text-muted tabular-nums">{sub}</p>
     </div>
   );
 }

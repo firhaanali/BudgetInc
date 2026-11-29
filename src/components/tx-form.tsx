@@ -3,6 +3,8 @@
 import { useActionState, useState } from "react";
 import { deleteTransaction, saveTransaction } from "@/app/actions";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type TxType } from "@/lib/categories";
+import { Icon } from "./icons";
+import { DateTimePicker } from "./date-picker";
 
 type Initial = {
   id?: number;
@@ -22,70 +24,100 @@ const TYPES = [
   { value: "transfer", label: "Pindah" },
 ] as const;
 
-export function TxForm({ initial, accounts }: { initial: Initial; accounts: string[] }) {
+const SHORT: Record<string, string> = {
+  "Makan & Minum": "Makan",
+  "Tempat Tinggal": "Tinggal",
+  "Transfer Keluar": "Transfer",
+  "Pemasukan Lain": "Lainnya",
+  Transportasi: "Transport",
+};
+
+export function TxForm({ initial, accounts, today, paydays }: { initial: Initial; accounts: string[]; today: string; paydays: string[] }) {
   const [state, action, pending] = useActionState(saveTransaction, undefined);
   const [type, setType] = useState<TxType>(initial.type);
-  const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const categories: readonly string[] = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const [category, setCategory] = useState(initial.category && categories.includes(initial.category) ? initial.category : categories[0]);
   // Keep accounts that were deleted later so editing an old transaction does not drop them.
   const options = [...new Set([...accounts, initial.account, initial.to_account].filter((a): a is string => Boolean(a)))];
 
+  const pickType = (t: TxType) => {
+    setType(t);
+    const list: readonly string[] = t === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    if (!list.includes(category)) setCategory(list[0]);
+  };
+
   return (
     <div className="space-y-4">
-      <form action={action} className="space-y-4">
+      <form action={action} className="space-y-5">
         {initial.id && <input type="hidden" name="id" value={initial.id} />}
         <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="category" value={category} />
+
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-soft p-1 text-sm">
           {TYPES.map((t) => (
             <button
               key={t.value}
               type="button"
-              onClick={() => setType(t.value)}
-              className={`rounded-lg py-2 ${type === t.value ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+              onClick={() => pickType(t.value)}
+              className={`rounded-lg py-1.5 transition-colors ${type === t.value ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        <div>
-          <label className="label" htmlFor="amount">Nominal (Rp)</label>
-          <input id="amount" name="amount" inputMode="numeric" className="field text-lg tabular-nums" defaultValue={initial.amount ?? ""} required />
+
+        <div className="flex items-baseline gap-2 border-b border-line pb-2">
+          <span className="text-lg text-muted">Rp</span>
+          <input
+            name="amount"
+            aria-label="Nominal"
+            inputMode="numeric"
+            placeholder="0"
+            className="w-full bg-transparent text-[32px] font-semibold tracking-tight tabular-nums outline-none"
+            defaultValue={initial.amount ? initial.amount.toLocaleString("id-ID") : ""}
+            required
+          />
         </div>
+
         {type !== "transfer" && (
-          <div>
-            <label className="label" htmlFor="category">Kategori</label>
-            <select id="category" name="category" className="field" defaultValue={initial.category} key={type}>
-              {categories.map((c) => <option key={c}>{c}</option>)}
-            </select>
+          <div className="grid grid-cols-4 gap-2">
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] transition-colors ${
+                  category === c ? "bg-accent text-accent-ink" : "bg-surface text-muted ring-1 ring-line"
+                }`}
+              >
+                <Icon name={c} />
+                <span className="w-full truncate px-1">{SHORT[c] ?? c}</span>
+              </button>
+            ))}
           </div>
         )}
-        <div>
-          <label className="label" htmlFor="note">Untuk apa</label>
-          <input id="note" name="note" className="field" placeholder={type === "transfer" ? "Tarik tunai" : "Makan siang"} defaultValue={initial.note ?? ""} />
+
+        <div className="grid grid-cols-2 gap-2">
+          <input name="note" aria-label="Untuk apa" className="field" placeholder={type === "transfer" ? "Tarik tunai" : "Untuk apa"} defaultValue={initial.note ?? ""} />
+          {type !== "transfer" ? (
+            <input name="merchant" aria-label={type === "income" ? "Dari" : "Di mana"} className="field" placeholder={type === "income" ? "Dari" : "Di mana"} defaultValue={initial.merchant ?? ""} />
+          ) : (
+            <span />
+          )}
         </div>
-        {type !== "transfer" && (
-          <div>
-            <label className="label" htmlFor="merchant">{type === "income" ? "Dari" : "Di mana"}</label>
-            <input id="merchant" name="merchant" className="field" placeholder={type === "income" ? "Kantor" : "Warteg Bahari"} defaultValue={initial.merchant ?? ""} />
-          </div>
-        )}
-        <AccountPicker
-          name="account"
-          label={type === "income" ? "Masuk ke" : type === "transfer" ? "Dari rekening" : "Sumber dana"}
-          options={options}
-          initial={initial.account}
-        />
-        {type === "transfer" && <AccountPicker name="to_account" label="Ke rekening" options={options} initial={initial.to_account} />}
-        <div>
-          <label className="label" htmlFor="occurred_at">Waktu</label>
-          <input id="occurred_at" name="occurred_at" type="datetime-local" className="field" defaultValue={initial.occurred_at} required />
-        </div>
+
+        <AccountPicker name="account" label={type === "income" ? "Masuk ke" : type === "transfer" ? "Dari" : "Pakai"} options={options} initial={initial.account} />
+        {type === "transfer" && <AccountPicker name="to_account" label="Ke" options={options} initial={initial.to_account} />}
+
+        <DateTimePicker name="occurred_at" value={initial.occurred_at} today={today} paydays={paydays} />
+
         {state?.message && <p className="text-sm text-expense">{state.message}</p>}
         <button className="btn w-full" disabled={pending}>{pending ? "Menyimpan…" : "Simpan"}</button>
       </form>
       {initial.id && (
         <form action={deleteTransaction} onSubmit={(e) => { if (!confirm("Hapus transaksi ini?")) e.preventDefault(); }}>
           <input type="hidden" name="id" value={initial.id} />
-          <button className="btn-ghost w-full text-expense">Hapus</button>
+          <button className="w-full py-2 text-sm text-expense">Hapus transaksi</button>
         </form>
       )}
     </div>
@@ -94,13 +126,14 @@ export function TxForm({ initial, accounts }: { initial: Initial; accounts: stri
 
 function AccountPicker({ name, label, options, initial }: { name: string; label: string; options: string[]; initial?: string | null }) {
   return (
-    <fieldset>
-      <legend className="label">{label}</legend>
-      <div className="flex flex-wrap gap-2 text-sm">
+    <fieldset className="flex min-w-0 items-start gap-3">
+      <legend className="sr-only">{label}</legend>
+      <span aria-hidden className="w-12 shrink-0 pt-1.5 text-xs text-muted">{label}</span>
+      <div className="no-scrollbar -mr-4 flex flex-1 gap-2 overflow-x-auto pr-4">
         {options.map((a) => (
-          <label key={a} className="cursor-pointer">
+          <label key={a} className="relative shrink-0 cursor-pointer">
             <input type="radio" name={name} value={a} defaultChecked={initial === a} className="peer sr-only" />
-            <span className="block rounded-lg border border-line px-3 py-2 text-muted peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+            <span className="chip peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
               {a}
             </span>
           </label>
