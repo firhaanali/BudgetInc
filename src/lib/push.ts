@@ -9,7 +9,8 @@ function configured() {
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
   // The subject identifies the sender to Apple/Google push services; the site URL avoids sharing an email address.
-  webpush.setVapidDetails("https://budgetinc.vercel.app", pub, priv);
+  // Vercel sets VERCEL_PROJECT_PRODUCTION_URL to the production domain.
+  webpush.setVapidDetails(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "localhost"}`, pub, priv);
   return true;
 }
 

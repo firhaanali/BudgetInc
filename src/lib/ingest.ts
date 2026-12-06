@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { getSettings } from "./settings";
 import { sql } from "./db";
 import { cleanEmail, parseWithAI } from "./ai";
 import { syncScheduled } from "./schedule";
@@ -46,8 +47,8 @@ export async function ingest(
   }
 
   // A bank notification describes one transaction; cap it so a crafted email cannot flood the ledger.
-  const accounts = await getAccounts();
-  const parsed = (await parseWithAI(text, now, accounts, image)).slice(0, source === "email" ? 2 : image ? 1 : 10);
+  const [accounts, { salary_account }] = await Promise.all([getAccounts(), getSettings()]);
+  const parsed = (await parseWithAI(text, now, accounts, salary_account, image)).slice(0, source === "email" ? 2 : image ? 1 : 10);
   const result: IngestResult = { created: [], skipped: [] };
 
   for (const [i, p] of parsed.entries()) {
@@ -68,7 +69,7 @@ export async function ingest(
     // A merchant the user corrected before keeps the category and account they chose.
     const rule = p.type === "expense" ? await getMerchantRule(p.merchant) : null;
     const category = rule?.category ?? p.category;
-    const account = (await resolveAccount(p.account, accounts, opts)) ?? rule?.account ?? (source === "email" ? "Payroll" : null);
+    const account = (await resolveAccount(p.account, accounts, opts)) ?? rule?.account ?? (source === "email" ? salary_account : null);
     const toAccount = p.type === "transfer" ? await resolveAccount(p.to_account, accounts, opts) : null;
     // Quick notes like "makan 25rb" are saved right away and flagged so the place and account can be filled in later.
     // A friend paying is already fully described by who paid; no place needed.

@@ -10,7 +10,7 @@ const paylater: AccountBalance = {
   due_day: 31,
   close_day: null,
   balance: null,
-  opening_balance: -2_094_835,
+  opening_balance: -2_100_000,
   balance_at: wibDate(2026, 10, 29, 18, 16),
 };
 
@@ -56,7 +56,7 @@ describe("dueDateFor", () => {
 describe("billsFromHistory", () => {
   it("keeps the entered balance as the bill of the month it was entered", () => {
     expect(billsFromHistory(paylater, [])).toEqual([
-      { account: "Shopee PayLater", amount: 2_094_835, due: wibDate(2026, 11, 31, 12) },
+      { account: "Shopee PayLater", amount: 2_100_000, due: wibDate(2026, 11, 31, 12) },
     ]);
   });
 
@@ -66,7 +66,7 @@ describe("billsFromHistory", () => {
       { type: "expense", amount: 349_900, account: "Shopee PayLater", to_account: null, occurred_at: wibDate(2026, 11, 29, 7) },
     ]);
     expect(bills).toEqual([
-      { account: "Shopee PayLater", amount: 1_094_835, due: wibDate(2026, 11, 31, 12) },
+      { account: "Shopee PayLater", amount: 1_100_000, due: wibDate(2026, 11, 31, 12) },
       { account: "Shopee PayLater", amount: 349_900, due: wibDate(2027, 0, 31, 12) },
     ]);
   });
@@ -86,11 +86,11 @@ describe("creditDue", () => {
   });
 
   it("counts it in the period where it falls due, without next month's subscription", () => {
-    expect(creditDue(bills, recs, now, wibDate(2026, 11, 23, 2), wibDate(2027, 0, 25, 2))).toBe(2_094_835);
+    expect(creditDue(bills, recs, now, wibDate(2026, 11, 23, 2), wibDate(2027, 0, 25, 2))).toBe(2_100_000);
   });
 
   it("treats an overdue bill as owed now", () => {
     const later = wibDate(2027, 0, 5);
-    expect(creditDue(bills, [], later, later, wibDate(2027, 0, 25, 2))).toBe(2_094_835);
+    expect(creditDue(bills, [], later, later, wibDate(2027, 0, 25, 2))).toBe(2_100_000);
   });
 });

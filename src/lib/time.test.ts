@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { payday, periodDays, periodOf, shiftPeriod, wibDate } from "./time";
+import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_PAY_RULE, payday, periodDays, periodOf, setPayRule, shiftPeriod, wibDate } from "./time";
 
 const wib = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
 
@@ -38,6 +38,34 @@ describe("periodOf", () => {
     expect(p.end).toEqual(payday(2026, 11));
     expect(shiftPeriod(p, 1).start).toEqual(p.end);
     expect(shiftPeriod(p, -1).end).toEqual(p.start);
+  });
+});
+
+describe("other payday rules", () => {
+  afterEach(() => setPayRule(DEFAULT_PAY_RULE));
+
+  it("moves the 1st back into the previous month and keeps periods continuous", () => {
+    setPayRule({ day: 1, shift: "before" });
+    expect(wib(payday(2027, 0))).toBe("2026-12-31 02:00"); // 1 Jan is New Year
+    const p = periodOf(wibDate(2027, 0, 15));
+    expect(wib(p.start)).toBe("2026-12-31 02:00");
+    expect(wib(p.end)).toBe("2027-02-01 02:00");
+    expect(periodOf(wibDate(2026, 11, 31, 12)).start).toEqual(p.start);
+  });
+
+  it("moves forward into the next month when paid after a day off", () => {
+    setPayRule({ day: 31, shift: "after" });
+    expect(wib(payday(2027, 0))).toBe("2027-02-01 02:00"); // 31 Jan is a Sunday
+    expect(wib(payday(2027, 1))).toBe("2027-03-01 02:00"); // 28 Feb is a Sunday
+    const p = periodOf(wibDate(2027, 1, 15));
+    expect(wib(p.start)).toBe("2027-02-01 02:00");
+    expect(shiftPeriod(p, -1).end).toEqual(p.start);
+  });
+
+  it("uses the last day of short months and can ignore days off", () => {
+    setPayRule({ day: 31, shift: "none" });
+    expect(wib(payday(2027, 1))).toBe("2027-02-28 02:00");
+    expect(wib(payday(2027, 0))).toBe("2027-01-31 02:00");
   });
 });
 

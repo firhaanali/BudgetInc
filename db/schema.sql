@@ -39,8 +39,7 @@ create index if not exists transactions_occurred_at_idx on transactions (occurre
 
 alter table transactions add column if not exists account text;
 alter table transactions add column if not exists needs_review boolean not null default false;
-alter table recurring add column if not exists account text not null default 'Payroll';
-update transactions set account = 'Payroll' where account is null and source in ('salary', 'recurring');
+alter table recurring add column if not exists account text not null default 'Cash';
 create index if not exists transactions_needs_review_idx on transactions (occurred_at desc) where needs_review;
 
 create table if not exists accounts (
@@ -51,7 +50,7 @@ create table if not exists accounts (
 update transactions set account = 'Payroll' where account = 'Rekening Payroll';
 update recurring set account = 'Payroll' where account = 'Rekening Payroll';
 alter table recurring alter column account set default 'Payroll';
-insert into accounts (name) values ('Payroll'), ('OCTO Pay'), ('Cash'), ('BCA'), ('OVO') on conflict do nothing;
+insert into accounts (name) values ('Cash') on conflict do nothing;
 alter table transactions add column if not exists to_account text;
 alter table transactions drop constraint if exists transactions_type_check;
 alter table transactions add constraint transactions_type_check check (type in ('expense', 'income', 'transfer'));
@@ -68,8 +67,6 @@ create table if not exists wishlist (
 );
 alter table accounts add column if not exists kind text not null default 'cash';
 alter table accounts add column if not exists due_day int;
-alter table accounts drop constraint if exists accounts_kind_check;
-alter table accounts add constraint accounts_kind_check check (kind in ('cash', 'credit') and (due_day is null or due_day between 1 and 31));
 
 create table if not exists category_budgets (
   category text primary key,
@@ -102,6 +99,10 @@ alter table accounts drop constraint if exists accounts_kind_check;
 alter table accounts add constraint accounts_kind_check check (kind in ('cash', 'credit', 'owe', 'owed') and (due_day is null or due_day between 1 and 31));
 
 alter table settings add column if not exists reconciled_at timestamptz;
+alter table settings add column if not exists payday_day int not null default 25 check (payday_day between 1 and 31);
+alter table settings add column if not exists payday_shift text not null default 'before' check (payday_shift in ('before', 'after', 'none'));
+-- Account the salary lands in; null until chosen, then the first cash account is used.
+alter table settings add column if not exists salary_account text;
 
 -- Day a credit statement closes (e.g. Shopee PayLater: 21st–20th). Null = calendar month.
 alter table accounts add column if not exists close_day int check (close_day between 1 and 31);

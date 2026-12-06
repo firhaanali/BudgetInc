@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getTransaction } from "@/lib/data";
 import { requirePageSession } from "@/lib/session";
 import { getAccountBalances, getAccounts } from "@/lib/accounts";
-import { loadHolidays } from "@/lib/holidays";
 import { paydaysAround } from "@/lib/time";
 import { TxForm } from "@/components/tx-form";
 import { PageLoading, PageTitle } from "@/components/ui";
@@ -28,7 +27,6 @@ async function Edit({ params }: { params: PageProps<"/transactions/[id]">["param
     Number.isInteger(id) ? getTransaction(id) : undefined,
     getAccounts(),
     getAccountBalances(),
-    loadHolidays(),
   ]);
   if (!tx) notFound();
   const now = new Date();

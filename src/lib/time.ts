@@ -29,19 +29,35 @@ export function daysInMonth(year: number, month: number) {
 
 const isDayOff = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6 || isHoliday(d.toISOString().slice(0, 10));
 
-/** Salary day: the 25th at 02:00 WIB, moved back to the last working day before a weekend or holiday. */
+/** When salary arrives: a day of the month (past the month's end means its last day) and where it moves on a day off. */
+export type PayRule = { day: number; shift: "before" | "after" | "none" };
+export const DEFAULT_PAY_RULE: PayRule = { day: 25, shift: "before" };
+
+// Loaded from settings on every request (see calendar.ts); one deployment serves one person, so this is never mixed up.
+let payRule = DEFAULT_PAY_RULE;
+export const setPayRule = (rule: PayRule) => {
+  payRule = rule;
+};
+export const getPayRule = () => payRule;
+
+/** Salary day of a month at 02:00 WIB, moved to the nearest working day before or after a weekend or holiday. */
 export function payday(year: number, month: number): Date {
-  const d = new Date(Date.UTC(year, month, 25));
-  for (let i = 0; i < 7 && isDayOff(d); i++) d.setUTCDate(d.getUTCDate() - 1);
+  const first = new Date(Date.UTC(year, month, 1));
+  const y = first.getUTCFullYear();
+  const m = first.getUTCMonth();
+  const d = new Date(Date.UTC(y, m, Math.min(payRule.day, daysInMonth(y, m))));
+  const step = payRule.shift === "after" ? 1 : -1;
+  if (payRule.shift !== "none") for (let i = 0; i < 10 && isDayOff(d); i++) d.setUTCDate(d.getUTCDate() + step);
   return wibDate(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 2);
 }
 
 /** Budget period runs from one payday up to (not including) the next. */
 export function periodOf(at: Date): Period {
   const { year, month } = wibParts(at);
-  const thisPay = payday(year, month);
-  if (at >= thisPay) return { start: thisPay, end: payday(year, month + 1) };
-  return { start: payday(year, month - 1), end: thisPay };
+  // A moved payday can land in the neighbouring month, so start one month ahead and walk back.
+  let m = month + 1;
+  while (payday(year, m) > at) m--;
+  return { start: payday(year, m), end: payday(year, m + 1) };
 }
 
 export function shiftPeriod(p: Period, n: number): Period {

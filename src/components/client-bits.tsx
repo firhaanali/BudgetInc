@@ -80,12 +80,40 @@ export function RecurringEditor({ r, accounts }: { r: RecurringValues; accounts:
   );
 }
 
-export function SalaryForm({ salary }: { salary: number }) {
+type SalaryValues = { salary: number; day: number; shift: string; account: string; accounts: string[] };
+
+export function SalaryForm({ salary, day, shift, account, accounts }: SalaryValues) {
   const [state, action, pending] = useActionState(saveSettings, undefined);
+  const options = accounts.includes(account) ? accounts : [account, ...accounts];
   return (
-    <form action={action} className="flex gap-2">
-      <input name="salary_amount" aria-label="Gaji bersih per bulan" inputMode="numeric" className="field tabular-nums" placeholder="Gaji bersih" defaultValue={salary ? salary.toLocaleString("id-ID") : ""} />
-      <button className="btn shrink-0 px-4" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
+    <form action={action} className="card space-y-3">
+      <label className="block">
+        <span className="label">Gaji bersih per bulan</span>
+        <input name="salary_amount" inputMode="numeric" className="field tabular-nums" placeholder="Gaji bersih" defaultValue={salary ? salary.toLocaleString("id-ID") : ""} />
+      </label>
+      <div className="grid grid-cols-[88px_1fr] gap-2">
+        <label className="block">
+          <span className="label">Tanggal gajian</span>
+          <input name="payday_day" type="number" min={1} max={31} className="field tabular-nums" defaultValue={day} required />
+        </label>
+        <label className="block">
+          <span className="label">Kalau jatuh di hari libur</span>
+          <select name="payday_shift" className="field" defaultValue={shift}>
+            <option value="before">Lebih awal</option>
+            <option value="after">Lebih lambat</option>
+            <option value="none">Tetap tanggal itu</option>
+          </select>
+        </label>
+      </div>
+      <label className="block">
+        <span className="label">Masuk ke rekening</span>
+        <select name="salary_account" className="field" defaultValue={account}>
+          {options.map((a) => <option key={a}>{a}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-muted">Periode anggaran dihitung dari gajian ke gajian. Kalau gajian jatuh di akhir pekan atau libur, pilih apakah gaji cair di hari kerja sebelumnya (lebih awal) atau sesudahnya. Isi 31 untuk akhir bulan</p>
+      {state?.message && !state.ok && <p className="text-sm text-expense">{state.message}</p>}
+      <button className="btn w-full" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
     </form>
   );
 }
@@ -166,7 +194,7 @@ function AccountRow({ name, balance, kind, due_day, close_day }: AccountValues) 
           )}
           {credit && (
             <p className="text-xs text-muted">
-              Pemakaian sampai tanggal tutup masuk tagihan berikutnya. Shopee PayLater: tutup 20, jatuh tempo 31. Kosongkan tutup kalau dihitung per bulan kalender
+              Pemakaian sampai tanggal tutup masuk tagihan berikutnya. Contoh: tutup 20, jatuh tempo 31. Kosongkan tutup kalau dihitung per bulan kalender
             </p>
           )}
           <button className="btn-sm w-full" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>

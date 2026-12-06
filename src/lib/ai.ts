@@ -14,7 +14,7 @@ export type ParsedTx = {
 
 const SYSTEM_PROMPT = `You turn Indonesian personal-finance input into transactions.
 Input is either a short note typed or dictated by the user (e.g. "makan 25rb", "bensin 30 ribu kemarin")
-or the text of a bank notification email (CIMB Niaga / OCTO: QRIS payments, transfers, debits, incoming funds).
+or the text of a bank notification email (QRIS payments, transfers, debits, incoming funds).
 
 Return ONLY JSON: {"transactions":[{"type","amount","category","merchant","note","account","to_account","occurred_at"}]}
 - type: "expense", "income", or "transfer".
@@ -28,11 +28,13 @@ Return ONLY JSON: {"transactions":[{"type","amount","category","merchant","note"
   reksadana/saham/Bibit/Ajaib/Bareksa/Stockbit -> "Investasi".
 - merchant: where the money went or came from (shop, place, payee, sender) only if stated, else null. Never guess. Null for transfer.
 - note: short Indonesian description of what it was for (max 6 words), e.g. "Makan siang", "Isi bensin", "Top up OVO".
-- account: the user's account the money left (expense, transfer) or entered (income). The user's accounts are listed before the input;
-  use that exact spelling when one matches, including nicknames ("cash"/"tunai" -> "Cash",
-  "rekening"/"payroll"/"cimb" -> "Payroll", "spaylater"/"paylater" -> the account named like "Shopee PayLater").
-  If the input names another bank or e-wallet the user paid with (e.g. "pakai gopay"), use its short name, e.g. "GoPay".
-  A CIMB Niaga / OCTO bank email is "Payroll" unless it names OCTO Pay. If no account is stated in a short note, null.
+- account: the user's account the money left (expense, transfer) or entered (income). The user's accounts and their salary
+  account are listed before the input; use that exact spelling when one matches, including nicknames ("cash"/"tunai" -> "Cash",
+  "rekening"/"gaji"/"payroll" -> the salary account, "spaylater"/"paylater" -> the account whose name contains PayLater).
+  A bank that is not one of the accounts (e.g. the bank the salary account belongs to) -> the salary account.
+  An e-wallet the user paid with that is not one of the accounts (e.g. "pakai gopay") -> its short name, e.g. "GoPay".
+  A bank notification email goes to the account it names (e.g. an e-wallet or sub-account), else the salary account.
+  If no account is stated in a short note, null.
 - to_account: for transfer only, the user's account receiving the money, same naming rules; else null.
   In a bank email, a transfer counts as "transfer" only for an e-wallet top up or when the recipient name equals the sender name.
 - Friends paying for each other (Indonesian "dibayarin X", "ditalangin X", "pinjam ke X", "utang ke X"):
@@ -57,7 +59,7 @@ date/time if readable, account from the printed payment method (cash/tunai -> "C
 the bank or wallet is named). If the photo is not a receipt or the total is unreadable, return {"transactions":[]}.`;
 
 /** Optional `image` is a JPEG data URL (a receipt photo) sent alongside the text. */
-export async function parseWithAI(input: string, now: Date, accounts: string[], image?: string): Promise<ParsedTx[]> {
+export async function parseWithAI(input: string, now: Date, accounts: string[], salaryAccount: string, image?: string): Promise<ParsedTx[]> {
   const nowWib = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 16) + "+07:00";
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -75,7 +77,7 @@ export async function parseWithAI(input: string, now: Date, accounts: string[], 
         {
           role: "user",
           content: [
-            { type: "text", text: `Current time: ${nowWib}\nUser accounts: ${JSON.stringify(accounts)}\n\nInput:\n${input}` },
+            { type: "text", text: `Current time: ${nowWib}\nUser accounts: ${JSON.stringify(accounts)}\nSalary account: ${JSON.stringify(salaryAccount)}\n\nInput:\n${input}` },
             ...(image ? [{ type: "image_url", image_url: { url: image } }] : []),
           ],
         },

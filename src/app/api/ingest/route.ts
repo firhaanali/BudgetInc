@@ -3,6 +3,7 @@ import { ingest } from "@/lib/ingest";
 import { checkBudgetAlerts } from "@/lib/reminders";
 import { safeEqual } from "@/lib/auth";
 import { creditNotice } from "@/lib/credit";
+import { loadCalendar } from "@/lib/calendar";
 
 /**
  * Called by iOS Shortcuts.
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
   if (!safeEqual(token, process.env.INGEST_TOKEN)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await loadCalendar();
 
   let body: { text?: unknown; email?: unknown };
   try {

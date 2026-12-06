@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
-import { loadHolidays } from "./holidays";
-import { daysInMonth, monthKey, periodOf, startOfWibDay, wibDate, wibParts } from "./time";
+import { getSettings } from "./settings";
+import { daysInMonth, monthKey, payday, startOfWibDay, wibDate, wibParts } from "./time";
 
 export type Recurring = {
   id: number;
@@ -74,30 +74,28 @@ export function nextDue(r: Recurring, now: Date): Date | null {
  * Idempotent through dedupe keys, so it is safe to call on every request.
  */
 export async function syncScheduled(now = new Date()) {
-  await loadHolidays();
-  const [settings] = await sql<{ salary_amount: number; salary_since: Date | null }[]>`
-    select salary_amount, salary_since from settings where id = 1`;
-
+  const settings = await getSettings();
   const rows: Record<string, unknown>[] = [];
 
-  if (settings && settings.salary_amount > 0 && settings.salary_since) {
-    const p = periodOf(settings.salary_since);
-    let pay = p.start >= settings.salary_since ? p.start : p.end;
-    while (pay <= now) {
-      const { year, month } = wibParts(pay);
+  if (settings.salary_amount > 0 && settings.salary_since) {
+    // Walk the months each payday belongs to; a moved payday can land in the month before, so start one early.
+    const since = wibParts(settings.salary_since);
+    for (let month = since.month - 1; ; month++) {
+      const pay = payday(since.year, month);
+      if (pay > now) break;
+      if (pay < settings.salary_since) continue;
       rows.push({
         type: "income",
         amount: settings.salary_amount,
         category: "Gaji",
         merchant: null,
         note: "Gaji bulanan",
-        account: "Payroll",
+        account: settings.salary_account,
         source: "salary",
         occurred_at: pay,
         recurring_id: null,
-        dedupe_key: `salary:${monthKey(year, month)}`,
+        dedupe_key: `salary:${monthKey(since.year, month)}`,
       });
-      pay = periodOf(pay).end;
     }
   }
 

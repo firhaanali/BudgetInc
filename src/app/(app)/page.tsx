@@ -65,6 +65,8 @@ async function Dashboard() {
         </dl>
       </section>
 
+      {(!d.hasSalary || !setBalances.length) && <GetStarted salary={d.hasSalary} balances={setBalances.length > 0} />}
+
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {setBalances.map((b) => (
           <Link key={b.name} href="/atur/rekening" className="w-32 shrink-0 rounded-2xl border border-line bg-surface px-3 py-3">
@@ -153,5 +155,28 @@ async function Dashboard() {
         )}
       </Section>
     </div>
+  );
+}
+
+function GetStarted({ salary, balances }: { salary: boolean; balances: boolean }) {
+  const steps = [
+    { done: salary, href: "/atur/rutin", label: "Isi gaji, tanggal gajian, dan rekening gaji" },
+    { done: balances, href: "/atur/rekening", label: "Tambah rekening dan isi saldo sekarang" },
+    { done: false, href: "/atur/rutin", label: "Tambah cicilan, kos, atau langganan bulanan (kalau ada)" },
+  ];
+  return (
+    <Section title="Mulai di sini">
+      <div className="card divide-y divide-line py-0">
+        {steps.map((s, i) => (
+          <Link key={i} href={s.href} className="flex min-h-14 items-center gap-3 py-3 text-[15px] active:bg-soft">
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs ${s.done ? "bg-income/15 text-income" : "bg-soft text-muted"}`}>
+              {s.done ? <Icon name="check" className="h-4 w-4" /> : i + 1}
+            </span>
+            <span className={`flex-1 ${s.done ? "text-muted line-through" : ""}`}>{s.label}</span>
+            <Icon name="chevron" className="h-4 w-4 text-muted" />
+          </Link>
+        ))}
+      </div>
+    </Section>
   );
 }

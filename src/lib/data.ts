@@ -5,6 +5,7 @@ import { getAccountBalances } from "./accounts";
 import { creditDueItems, creditTerms, getBills, type DueItem } from "./credit";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
 import { periodOf, shiftPeriod, type Period, periodDays } from "./time";
+import { getSettings } from "./settings";
 
 export type Tx = {
   id: number;
@@ -21,11 +22,7 @@ export type Tx = {
   recurring_id: number | null;
 };
 
-export async function getSettings() {
-  const [s] = await sql<{ salary_amount: number; salary_since: Date | null; reconciled_at: Date | null }[]>`
-    select salary_amount, salary_since, reconciled_at from settings where id = 1`;
-  return s ?? { salary_amount: 0, salary_since: null, reconciled_at: null };
-}
+export { getSettings } from "./settings";
 
 export async function getTransactions(p: Period): Promise<Tx[]> {
   return sql<Tx[]>`

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { safeEqual } from "@/lib/auth";
 import { getWishlist } from "@/lib/wishlist";
 import { getNeedsReview } from "@/lib/data";
+import { loadCalendar } from "@/lib/calendar";
 
 /**
  * Read-only money summary for the home screen widget (Scriptable).
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   if (!expected || expected.length < 32 || !safeEqual(token, expected)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await loadCalendar();
 
   const now = new Date();
   const [w, review] = await Promise.all([getWishlist(now), getNeedsReview()]);

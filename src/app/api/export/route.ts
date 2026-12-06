@@ -5,6 +5,7 @@ import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { periodOf, shiftPeriod } from "@/lib/time";
 import { formatPeriod } from "@/lib/format";
 import { csvCell } from "@/lib/csv";
+import { loadCalendar } from "@/lib/calendar";
 
 type Row = {
   occurred_at: Date;
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
   if (!isValidSession((await cookies()).get(SESSION_COOKIE)?.value)) {
     return new Response("Unauthorized", { status: 401 });
   }
+  await loadCalendar();
 
   const p = new URL(request.url).searchParams.get("p");
   const offset = p !== null && /^-?\d{1,3}$/.test(p) ? Math.max(-120, Math.min(0, Number(p))) : null;

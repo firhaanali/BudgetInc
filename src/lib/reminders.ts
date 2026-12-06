@@ -35,7 +35,7 @@ export async function sendDailyReminders(now = new Date()) {
   const today = dateKey(now);
 
   if (dateKey(d.period.start) === today && d.hasSalary) {
-    await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di Payroll`, url: "/" });
+    await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di ${(await getSettings()).salary_account}`, url: "/" });
   }
 
   // Report for the period that just ended, sent on payday.

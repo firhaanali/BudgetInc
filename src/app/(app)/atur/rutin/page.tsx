@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { requirePageSession } from "@/lib/session";
 import { getRecurringOverview, getSettings } from "@/lib/data";
 import { getAccountBalances } from "@/lib/accounts";
-import { loadHolidays } from "@/lib/holidays";
 import { formatDate, formatMonth } from "@/lib/format";
 import { monthKey, periodOf, wibParts } from "@/lib/time";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
@@ -24,7 +23,7 @@ export default function RutinPage() {
 async function Content() {
   await requirePageSession();
   const now = new Date();
-  const [items, settings, balances] = await Promise.all([getRecurringOverview(now), getSettings(), getAccountBalances(), loadHolidays()]);
+  const [items, settings, balances] = await Promise.all([getRecurringOverview(now), getSettings(), getAccountBalances()]);
   const accounts = balances.map((b) => b.name);
   const { year, month } = wibParts(now);
   const nextPay = periodOf(now).end;
@@ -33,7 +32,13 @@ async function Content() {
   return (
     <div className="space-y-6">
       <Section title={`Gaji · berikutnya ${formatDate(nextPay)}, ${formatDate(periodOf(nextPay).end)}`}>
-        <SalaryForm salary={settings.salary_amount} />
+        <SalaryForm
+          salary={settings.salary_amount}
+          day={settings.payday_day}
+          shift={settings.payday_shift}
+          account={settings.salary_account}
+          accounts={balances.filter((b) => b.kind === "cash").map((b) => b.name)}
+        />
       </Section>
 
       <Section title="Potongan rutin" action={monthly > 0 ? <Money value={monthly} className="text-[13px] text-muted" /> : undefined}>

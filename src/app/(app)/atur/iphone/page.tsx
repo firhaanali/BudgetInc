@@ -23,10 +23,10 @@ async function Content() {
 
   return (
     <div className="space-y-6">
-      <Section title="Catat otomatis dari email CIMB">
+      <Section title="Catat otomatis dari email bank">
         <div className="card space-y-3 text-sm">
-          <Step n={1}>Notifikasi email OCTO aktif, email masuk ke app Mail</Step>
-          <Step n={2}>Shortcuts → Automation → Email dari CIMB Niaga → Run Immediately</Step>
+          <Step n={1}>Aktifkan notifikasi transaksi lewat email di app bank Anda, emailnya masuk ke app Mail</Step>
+          <Step n={2}>Shortcuts → Automation → Email dari alamat pengirim bank → Run Immediately</Step>
           <Step n={3}>Get Contents of URL · POST · JSON <code>email</code> = Shortcut Input</Step>
           <div className="divide-y divide-line rounded-xl bg-soft px-3">
             <CopyField label="URL" value={`${origin}/api/ingest`} />

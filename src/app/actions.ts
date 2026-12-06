@@ -18,7 +18,8 @@ import { creditNotice } from "@/lib/credit";
 import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
-import { loadHolidays } from "@/lib/holidays";
+import { getSettings } from "@/lib/settings";
+import { loadCalendar } from "@/lib/calendar";
 
 export type FormState = { ok?: boolean; message?: string } | undefined;
 
@@ -134,11 +135,10 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
   if (kind === "installment" && !/^\d{4}-\d{2}$/.test(end)) return { message: "Cicilan wajib punya bulan terakhir" };
   if (end && end < start) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };
 
-  await loadHolidays();
   const now = new Date();
   // Optionally count a debit that already happened this period so the current budget is accurate.
   const trackFrom = form.get("include_current") === "on" ? periodOf(now).start : now;
-  const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? "Payroll";
+  const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? (await getSettings()).salary_account;
   await sql`
     insert into recurring (name, kind, amount, category, day_of_month, start_month, end_month, account, track_from)
     values (${name}, ${kind}, ${amount}, ${normalizeCategory("expense", str(form, "category"))}, ${day},
@@ -156,7 +156,14 @@ export async function deleteRecurring(form: FormData) {
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
   const salary = rupiah(str(form, "salary_amount"));
-  await loadHolidays();
+  const day = Number(str(form, "payday_day") || 25);
+  const shift = str(form, "payday_shift") || "before";
+  if (!Number.isInteger(day) || day < 1 || day > 31) return { message: "Tanggal gajian harus 1–31" };
+  if (!["before", "after", "none"].includes(shift)) return { message: "Pilihan hari libur tidak valid" };
+  const account = await resolveAccount(str(form, "salary_account"), await getAccounts(), { create: false });
+  await sql`update settings set payday_day = ${day}, payday_shift = ${shift}, salary_account = coalesce(${account}, salary_account) where id = 1`;
+  // Periods depend on the payday just saved.
+  await loadCalendar();
   // Start counting salary from the current period so this month's payday is included.
   await sql`
     update settings
@@ -237,7 +244,7 @@ export async function updateRecurring(_: FormState, form: FormData): Promise<For
   if (!name || !amount) return { message: "Nama dan nominal wajib diisi" };
   if (!(day >= 1 && day <= 31)) return { message: "Tanggal potong harus 1–31" };
   if (end && !/^\d{4}-\d{2}$/.test(end)) return { message: "Bulan terakhir tidak valid" };
-  const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? "Payroll";
+  const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? (await getSettings()).salary_account;
   // Only future debits change; ones already recorded keep their amount and account.
   const [row] = await sql`
     update recurring
