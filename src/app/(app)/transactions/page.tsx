@@ -93,12 +93,16 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
       )}
 
       {txs.length === 0 && <p className="py-8 text-center text-sm text-muted">{filtered ? "Tidak ada yang cocok" : "Tidak ada transaksi"}</p>}
-      {[...groups.entries()].map(([day, list]) => (
-        <section key={day}>
-          <h2 className="mb-2 px-1 text-[13px] font-medium text-muted">{day}</h2>
-          <div className="card divide-y divide-line py-0">{list.map((t) => <TxRow key={t.id} tx={t} />)}</div>
-        </section>
-      ))}
+      {groups.size > 0 && (
+        <div className="card divide-y divide-line py-0">
+          {[...groups.entries()].map(([day, list]) => (
+            <section key={day}>
+              <h2 className="pt-4 pb-1 text-[13px] font-medium text-muted">{day}</h2>
+              <div className="divide-y divide-line">{list.map((t) => <TxRow key={t.id} tx={t} />)}</div>
+            </section>
+          ))}
+        </div>
+      )}
       {txs.length > 0 && !filtered && (
         <a href={`/api/export?p=${offset}`} className="flex items-center justify-center gap-1.5 py-2 text-sm text-accent">
           <Icon name="download" className="h-4 w-4" />

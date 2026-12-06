@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requirePageSession } from "@/lib/session";
 import { getInsights } from "@/lib/insights";
-import { formatDate, formatRp } from "@/lib/format";
+import { formatDate, formatRp, formatRpApprox } from "@/lib/format";
 import { Money, PageLoading, Section, TxRow } from "@/components/ui";
 import { PeriodHeader } from "@/components/period-header";
 import { getBudgetLimits } from "@/lib/budgets";
@@ -42,7 +42,10 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
 
   const pick = (name: unknown) => d.categories.find((c) => c.name === name)?.name;
   const selected = pick(sp.cat) ?? pick("Makan & Minum") ?? d.categories[0]?.name;
-  const series = d.trend.map((p) => ({ start: p.start, amount: p.categories.find((c) => c.name === selected)?.amount ?? 0 }));
+  // Months before tracking started have nothing to show, so only months with spending and the current one are drawn
+  const series = d.trend
+    .map((p) => ({ start: p.start, amount: p.categories.find((c) => c.name === selected)?.amount ?? 0 }))
+    .filter((s, i, all) => s.amount > 0 || i === all.length - 1);
   const max = Math.max(1, ...series.map((s) => s.amount));
   const maxCat = d.categories[0]?.amount ?? 1;
   const places = (selected && d.placesByCategory[selected]) || [];
@@ -132,21 +135,17 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
       )}
 
       {d.total > 0 && (
-        <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
-          {top && (
-            <Tile icon={top.name} label="Terbanyak" value={top.name} sub={`${top.percent}% · ${formatRp(top.amount)}`} />
+        <div className="card divide-y divide-line py-0">
+          {top && <Fact label="Terbanyak" value={top.name} sub={`${top.percent}% · ${formatRp(top.amount)}`} />}
+          {d.variableTop && d.variableTop.name !== top?.name && (
+            <Fact label="Terbanyak di luar rutin" value={d.variableTop.name} sub={formatRp(d.variableTop.amount)} />
           )}
           {d.food.count > 0 && (
-            <Tile icon="Makan & Minum" label="Makan per hari" value={formatRp(d.food.perDay)} sub={`${d.food.count}× · ${formatRp(d.food.perMeal)}/beli`} />
+            <Fact label="Makan per hari" value={formatRpApprox(d.food.perDay)} sub={`${d.food.count}× beli · ${formatRpApprox(d.food.perMeal)} sekali beli`} />
           )}
           {d.food.projected !== null && d.food.count > 0 && (
-            <Tile icon="calendar" label="Makan sampai gajian" value={formatRp(d.food.projected)} sub="kalau begini terus" />
+            <Fact label="Makan sampai gajian" value={formatRpApprox(d.food.projected)} sub="kalau begini terus" />
           )}
-          {d.variableTop && d.variableTop.name !== top?.name ? (
-            <Tile icon={d.variableTop.name} label="Di luar rutin" value={d.variableTop.name} sub={formatRp(d.variableTop.amount)} />
-          ) : d.peakDay ? (
-            <Tile icon="clock" label="Paling boros" value={d.peakDay.name} sub={formatRp(d.peakDay.amount)} />
-          ) : null}
         </div>
       )}
       {notes.length > 0 && <p className="px-1 text-sm text-muted">{notes.join(" · ")}</p>}
@@ -154,16 +153,20 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
       {selected && (
         <Section title="Per kategori">
           <div className="card">
-            <p className="text-sm">{selected}</p>
-            <div className="mt-4 flex h-28 items-end gap-2">
-              {series.map((s, i) => (
-                <div key={i} className="flex h-full flex-1 flex-col justify-end gap-2">
-                  <div className={`rounded ${i === series.length - 1 ? "bg-accent" : "bg-soft"}`} style={{ height: `${Math.max(3, (s.amount / max) * 100)}%` }} />
-                  <span className="text-center font-mono text-[10px] text-muted">{formatDate(s.start).split(" ")[1]}</span>
+            {series.length > 1 && (
+              <>
+                <p className="text-sm">{selected}</p>
+                <div className="mt-4 mb-5 flex h-28 items-end gap-2">
+                  {series.map((s, i) => (
+                    <div key={i} className="flex h-full flex-1 flex-col justify-end gap-2">
+                      <div className={`rounded ${i === series.length - 1 ? "bg-accent" : "bg-soft"}`} style={{ height: `${Math.max(3, (s.amount / max) * 100)}%` }} />
+                      <span className="text-center font-mono text-[11px] text-muted">{formatDate(s.start).split(" ")[1]}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <ul className="mt-5 border-t border-line pt-1">
+              </>
+            )}
+            <ul className={series.length > 1 ? "border-t border-line pt-1" : "-mt-2"}>
               {d.categories.map((c) => (
                 <li key={c.name}>
                   <Link href={href(offset, c.name)} scroll={false} className="block py-2 text-sm">
@@ -216,15 +219,14 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   );
 }
 
-function Tile({ icon, label, value, sub }: { icon: string; label: string; value: string; sub: string }) {
+function Fact({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-3">
-      <div className="flex items-center gap-1.5 text-xs text-muted">
-        <Icon name={icon} className="h-3.5 w-3.5" />
-        {label}
+    <div className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="text-sm">{label}</p>
+        <p className="truncate text-xs text-muted tabular-nums">{sub}</p>
       </div>
-      <p className="mt-1.5 truncate text-[15px] font-medium tabular-nums">{value}</p>
-      <p className="truncate text-xs text-muted tabular-nums">{sub}</p>
+      <p className="shrink-0 text-[15px] font-medium tabular-nums">{value}</p>
     </div>
   );
 }
@@ -262,7 +264,7 @@ function RunwayCard({ r }: { r: NonNullable<Awaited<ReturnType<typeof getRunway>
           </span>
         </div>
         <p className="text-xs text-muted">
-          Dari saldo {formatRp(r.money)}, belanja harian sekitar {formatRp(r.dailyPace)}, potongan rutin dan tagihan yang akan datang
+          Dari saldo {formatRp(r.money)}, belanja harian sekitar {formatRpApprox(r.dailyPace)}, potongan rutin dan tagihan yang akan datang
         </p>
       </div>
     </Section>

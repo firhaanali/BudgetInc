@@ -8,6 +8,9 @@ export function formatRp(n: number) {
   return rupiah.format(Math.round(n));
 }
 
+// Averages and projections are estimates, so they show to the nearest hundred
+export const formatRpApprox = (n: number) => formatRp(Math.round(n / 100) * 100);
+
 const dateFmt = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
   day: "numeric",

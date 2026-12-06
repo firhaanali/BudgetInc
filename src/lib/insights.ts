@@ -3,11 +3,10 @@ import { getTransactions, totals, type Tx } from "./data";
 import { syncScheduled } from "./schedule";
 import { INVESTMENT } from "./categories";
 import { merchantKey } from "./merchant-key";
-import { daysBetween, periodOf, shiftPeriod, wibParts, type Period, periodDays } from "./time";
+import { daysBetween, periodOf, shiftPeriod, type Period, periodDays } from "./time";
 
 const FOOD = "Makan & Minum";
 const FIXED = new Set(["Cicilan", "Tempat Tinggal", "Tagihan", "Langganan"]);
-const WEEKDAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const HISTORY = 6;
 const MIN_TRACKED = 15;
 
@@ -64,9 +63,6 @@ export async function getInsights(offset: number, now = new Date()) {
     [...places].map(([category, byPlace]) => [category, [...byPlace.values()].sort((a, b) => b.amount - a.amount)]),
   );
 
-  const byWeekday = Array<number>(7).fill(0);
-  for (const x of spending) if (!FIXED.has(x.category)) byWeekday[wibParts(x.occurred_at).weekday] += x.amount;
-  const peakDay = byWeekday.indexOf(Math.max(...byWeekday));
 
   const pastTotals = past.map((p) => sum(p.txs.filter(isSpending)));
   const pastAverage = pastTotals.length ? pastTotals.reduce((a, b) => a + b, 0) / pastTotals.length : null;
@@ -93,7 +89,6 @@ export async function getInsights(offset: number, now = new Date()) {
       pastPerDay: pastFoodPerDay,
     },
     placesByCategory,
-    peakDay: days >= 7 && byWeekday[peakDay] > 0 ? { name: WEEKDAYS[peakDay], amount: byWeekday[peakDay] } : null,
     biggest: [...spending].filter((x) => x.source !== "recurring").sort((a, b) => b.amount - a.amount).slice(0, 3),
     trend: periods.map((p) => ({
       start: p.period.start,

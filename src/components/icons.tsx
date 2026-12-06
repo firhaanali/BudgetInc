@@ -33,7 +33,7 @@ const PATHS = {
   bell: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16zM10 20a2 2 0 0 0 4 0",
 } as const;
 
-export type IconName = keyof typeof PATHS;
+type IconName = keyof typeof PATHS;
 
 export function Icon({ name, className = "h-[18px] w-[18px]" }: { name: string; className?: string }) {
   const d = PATHS[name as IconName] ?? PATHS.Lainnya;
