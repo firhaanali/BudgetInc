@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "./db";
 import { INVESTMENT } from "./categories";
 import { getAccountBalances } from "./accounts";
-import { creditDue, creditTerms, getBills } from "./credit";
+import { creditDueItems, creditTerms, getBills, type DueItem } from "./credit";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
 import { periodOf, shiftPeriod, type Period, periodDays } from "./time";
 
@@ -88,8 +88,13 @@ export function totals(txs: Tx[]) {
   return { income, expense, invested, variable, categories };
 }
 
-const fixedDue = (recs: Recurring[], from: Date, to: Date) =>
-  recs.reduce((sum, r) => sum + occurrences(r, from, to).length * r.amount, 0);
+/** Everything that must be paid in [from, to): recurring debits from cash accounts and credit bills, by date. */
+function dueItems(recs: Recurring[], credit: Parameters<typeof creditDueItems>): DueItem[] {
+  const [, , , from, to] = credit;
+  const items = recs.flatMap((r) => occurrences(r, from, to).map((due) => ({ name: r.name, due, amount: r.amount })));
+  return [...items, ...creditDueItems(...credit)].sort((a, b) => a.due.getTime() - b.due.getTime());
+}
+const sum = (items: DueItem[]) => items.reduce((s, i) => s + i.amount, 0);
 
 /** When manual/AI/email tracking started; periods before this are incomplete. */
 async function trackingSince(): Promise<Date | null> {
@@ -140,11 +145,13 @@ export async function getDashboard(now = new Date()) {
   const { total: totalDays, elapsed: elapsedDays, remaining: remainingDays } = periodDays(period, now);
   const everyday = txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0);
   const dailyPace = everyday / elapsedDays;
-  const fixedRemaining = fixedDue(recs, now, period.end) + creditDue(bills, creditRecs, now, now, period.end);
+  const dueNow = dueItems(recs, [bills, creditRecs, now, now, period.end]);
+  const fixedRemaining = sum(dueNow);
   const balance = t.income - t.expense - t.invested;
 
   const next = shiftPeriod(period, 1);
-  const fixedNext = fixedDue(recs, next.start, next.end) + creditDue(bills, creditRecs, now, next.start, next.end);
+  const dueNext = dueItems(recs, [bills, creditRecs, now, next.start, next.end]);
+  const fixedNext = sum(dueNext);
   const avgVariable = await averageVariable(period);
   // Without full past periods only everyday spending is projected; big one-off purchases are not assumed to repeat.
   // Spending that does repeat every month belongs in recurring debits.
@@ -161,9 +168,10 @@ export async function getDashboard(now = new Date()) {
     progress: Math.min(1, (now.getTime() - period.start.getTime()) / (period.end.getTime() - period.start.getTime())),
     totalDays,
     fixedRemaining,
+    dueNow,
     bills,
     accounts,
-    next: { salary: settings.salary_amount, savings: savingsNext, fixed: fixedNext, variable: variableNext, fromHistory: avgVariable !== null },
+    next: { period: next, due: dueNext, days: periodDays(next, next.start).total, salary: settings.salary_amount, savings: savingsNext, fixed: fixedNext, variable: variableNext, fromHistory: avgVariable !== null },
     recent: txs.slice(0, 5),
     hasSalary: settings.salary_amount > 0,
   };

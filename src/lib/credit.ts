@@ -80,22 +80,27 @@ export async function getBills(accounts: AccountBalance[]): Promise<Bill[]> {
   return bills;
 }
 
+export type DueItem = { name: string; due: Date; amount: number };
+
 /** Cash needed in [from, to) for credit accounts: open bills plus future recurring charges billed in that window. */
-export function creditDue(bills: Bill[], creditRecs: { r: Recurring; terms: CreditTerms }[], now: Date, from: Date, to: Date) {
-  let total = 0;
+export function creditDueItems(bills: Bill[], creditRecs: { r: Recurring; terms: CreditTerms }[], now: Date, from: Date, to: Date) {
+  const items: DueItem[] = [];
   for (const b of bills) {
     // An overdue bill is still owed, so count it in the window that contains now.
     const due = b.due < now ? now : b.due;
-    if (due >= from && due < to) total += b.amount;
+    if (due >= from && due < to) items.push({ name: `Tagihan ${b.account}`, due, amount: b.amount });
   }
   for (const { r, terms } of creditRecs) {
     for (const at of occurrences(r, now, to)) {
       const due = dueDateFor(at, terms);
-      if (due >= from && due < to) total += r.amount;
+      if (due >= from && due < to) items.push({ name: `${r.name} (lewat ${r.account})`, due, amount: r.amount });
     }
   }
-  return total;
+  return items;
 }
+
+export const creditDue = (...args: Parameters<typeof creditDueItems>) =>
+  creditDueItems(...args).reduce((sum, i) => sum + i.amount, 0);
 
 /**
  * Message suffix for new entries charged to a credit account, e.g. ". Tagihan Shopee PayLater 31 Des jadi Rp2.270.335",

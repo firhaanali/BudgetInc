@@ -51,6 +51,11 @@ export async function getWishlist(now = new Date()) {
     // Parts of the calculation, shown on the plan page so every number can be checked.
     breakdown: {
       fixedRemaining: d.fixedRemaining,
+      dueNow: d.dueNow,
+      dueNext: d.next.due,
+      nextPeriod: d.next.period,
+      nextDays: d.next.days,
+      elapsedDays: d.elapsedDays,
       dailyPace: d.dailyPace,
       remainingDays: d.remainingDays,
       salary: d.next.salary,

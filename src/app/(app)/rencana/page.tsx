@@ -29,7 +29,7 @@ async function Content() {
       <section className="hero p-5">
         <p className="text-sm text-white/70">Aman dibelanjakan sampai {formatDate(w.nextPayday)}</p>
         <Money value={w.spendable} className={`mt-1 block text-[34px] leading-tight font-semibold tracking-tight ${w.spendable < 0 ? "text-[#ffb4a2]" : ""}`} />
-        <p className="mt-1 text-xs text-white/60">Sudah dikurangi tagihan, belanja harian, dan cadangan {formatRp(w.cushion)}</p>
+        <p className="mt-1 text-xs text-white/60">Sudah dikurangi tagihan, jajan harian, dan dana jaga-jaga {formatRp(w.cushion)}</p>
         <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-white/15 pt-3 text-xs">
           <div>
             <dt className="text-white/60">Akhir periode</dt>
@@ -49,28 +49,46 @@ async function Content() {
           <span>Cara hitung</span>
           <Icon name="chevron" className="h-4 w-4 rotate-90 text-muted" />
         </summary>
-        <div className="space-y-4 pb-4 text-sm">
-          <Calc
-            rows={[
-              [w.usesBalances ? "Saldo semua rekening" : "Sisa uang periode ini", w.money],
-              ["Potongan rutin dan tagihan sebelum gajian", -w.breakdown.fixedRemaining],
-              [`Belanja harian ${formatRp(w.breakdown.dailyPace)} × ${w.breakdown.remainingDays} hari`, -w.breakdown.dailyPace * w.breakdown.remainingDays],
-            ]}
-            total={["Akhir periode", w.projectedEnd]}
-          />
-          <Calc rows={[["Akhir periode", w.projectedEnd], ["Cadangan 10% gaji", -w.cushion]]} total={["Aman dibelanjakan", w.spendable]} />
-          {w.hasSalary && (
+        <div className="space-y-6 pb-4 text-sm">
+          <Step n={1} title={`Perkiraan sisa uang saat gajian ${formatDate(w.nextPayday)}`}>
             <Calc
               rows={[
-                ["Gaji", w.breakdown.salary],
-                ["Potongan rutin dan tagihan periode depan", -w.breakdown.fixedNext],
-                [w.breakdown.variableFromHistory ? "Rata-rata belanja periode lalu" : "Perkiraan belanja dari rata-rata harian", -w.breakdown.variableNext],
+                [w.usesBalances ? "Uang di semua rekening sekarang" : "Sisa uang periode ini", w.money, w.accounts.map((a) => `${a.name} ${formatRp(a.balance)}`).join(" · ")],
+                ...dueRows(w.breakdown.dueNow, "Tidak ada tagihan atau potongan lagi sebelum gajian"),
+                [`Jajan & makan ${formatRp(w.breakdown.dailyPace)} × ${w.breakdown.remainingDays} hari lagi`, -w.breakdown.dailyPace * w.breakdown.remainingDays,
+                  `Rata-rata pengeluaran harian Anda ${w.breakdown.elapsedDays} hari terakhir`],
               ]}
-              total={["Sisa gaji berikutnya", w.nextSavings]}
+              total={["Perkiraan sisa saat gajian", w.projectedEnd]}
             />
+          </Step>
+          <Step n={2} title="Yang aman dipakai belanja tambahan">
+            <Calc
+              rows={[
+                ["Perkiraan sisa saat gajian", w.projectedEnd],
+                ["Dana jaga-jaga (10% gaji)", -w.cushion, "Bukan tabungan. Uang ini tetap di rekening untuk kejadian mendadak seperti sakit atau motor rusak"],
+              ]}
+              total={["Aman dibelanjakan", w.spendable]}
+            />
+            {w.spendable < 0 && (
+              <p className="mt-2 text-xs text-muted">Minus artinya belum ada ruang untuk belanja di luar kebutuhan sampai gajian</p>
+            )}
+          </Step>
+          {w.hasSalary && (
+            <Step n={3} title={`Gaji ${formatDate(w.nextPayday)} sampai gajian berikutnya`}>
+              <Calc
+                rows={[
+                  ["Gaji", w.breakdown.salary],
+                  ...dueRows(w.breakdown.dueNext, "Tidak ada tagihan atau potongan"),
+                  w.breakdown.variableFromHistory
+                    ? ["Jajan & makan (rata-rata periode lalu)", -w.breakdown.variableNext]
+                    : [`Jajan & makan ${formatRp(w.breakdown.dailyPace)} × ${w.breakdown.nextDays} hari`, -w.breakdown.variableNext],
+                ]}
+                total={["Sisa yang bisa ditabung", w.nextSavings]}
+              />
+            </Step>
           )}
           <p className="text-xs text-muted">
-            Belanja harian dihitung dari pengeluaran sehari-hari periode ini (di bawah Rp250 ribu), tanpa cicilan, tagihan, dan belanja besar
+            Jajan & makan hanya menghitung pengeluaran harian di bawah Rp250 ribu. Cicilan, tagihan, langganan, dan belanja besar tidak ikut
           </p>
         </div>
       </details>
@@ -139,13 +157,35 @@ function VerdictText({ verdict }: { verdict: Verdict }) {
   return <>{verdict.periods === 1 ? `Setelah gajian ${formatDate(verdict.date)}` : `${verdict.periods} periode lagi · ${formatMonth(verdict.date)}`}</>;
 }
 
-function Calc({ rows, total }: { rows: [string, number][]; total: [string, number] }) {
+type Row = [label: string, value: number, hint?: string];
+
+function dueRows(items: { name: string; due: Date; amount: number }[], empty: string): Row[] {
+  if (!items.length) return [[empty, 0]];
+  return items.map((i) => [`${i.name} · ${formatDate(i.due)}`, -i.amount]);
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-2 flex items-center gap-2 font-medium">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-soft text-xs">{n}</span>
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Calc({ rows, total }: { rows: Row[]; total: [string, number] }) {
   return (
     <div className="space-y-1.5">
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex justify-between gap-3">
-          <span className="text-muted">{label}</span>
-          <Money value={value} className="shrink-0" />
+      {rows.map(([label, value, hint]) => (
+        <div key={label}>
+          <div className="flex justify-between gap-3">
+            <span className="text-muted">{label}</span>
+            <Money value={value} className="shrink-0" />
+          </div>
+          {hint && <p className="text-xs text-muted/70">{hint}</p>}
         </div>
       ))}
       <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-medium">
