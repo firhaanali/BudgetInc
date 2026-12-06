@@ -12,14 +12,14 @@ const TYPES = [
   { value: "transfer", label: "Pindah" },
 ];
 
-/** Search box and filter chips for the history list; everything lives in the URL so results can be shared or reloaded. */
+// Filters live in the URL so results survive a reload
 export function TxFilters({ accounts }: { accounts: string[] }) {
   const router = useRouter();
   const params = useSearchParams();
   const urlQ = params.get("q") ?? "";
   const [q, setQ] = useState(urlQ);
   const [seenUrlQ, setSeenUrlQ] = useState(urlQ);
-  // When the URL changes from outside (Reset, back button), bring the input in line with it.
+  // Sync the input when the URL changes from outside, like Reset or the back button
   if (urlQ !== seenUrlQ) {
     setSeenUrlQ(urlQ);
     if (urlQ !== q.trim()) setQ(urlQ);
@@ -36,7 +36,7 @@ export function TxFilters({ accounts }: { accounts: string[] }) {
     start(() => router.replace(`/transactions${next.size ? `?${next}` : ""}`, { scroll: false }));
   };
 
-  // Debounce typing so the list updates without a request per keystroke.
+  // Debounce typing so the list updates without a request per keystroke
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -86,7 +86,7 @@ export function TxFilters({ accounts }: { accounts: string[] }) {
         {pending && <span className="absolute top-3.5 right-3.5 h-4 w-4 animate-spin rounded-full border-2 border-muted border-t-transparent" />}
       </div>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-        {/* A text search covers every period unless narrowed back to this one. */}
+        {/* A text search covers every period unless narrowed back to this one */}
         {select(
           "all",
           "Rentang",

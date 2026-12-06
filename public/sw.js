@@ -1,5 +1,5 @@
-// Service worker: shows push notifications, and when a page cannot load without signal, serves a small offline page
-// where notes can still be typed. Everything else always goes to the network.
+// Shows push notifications and serves the offline page when a page cannot load
+// Other requests go straight to the network
 const OFFLINE_CACHE = "offline-v1";
 const OFFLINE_URL = "/offline.html";
 

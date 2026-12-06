@@ -17,7 +17,7 @@ export function RecurringForm({ currentMonth, accounts }: { currentMonth: string
   const installment = kind === "installment";
 
   return (
-    // Remount after each successful save so every field, including the month pickers, starts empty again.
+    // Remount after each successful save so every field, including the month pickers, starts empty again
     <form action={action} className="space-y-3 pt-3" key={state?.ok ? state.message : "form"}>
       <input type="hidden" name="kind" value={kind} />
       <div className="flex gap-2">

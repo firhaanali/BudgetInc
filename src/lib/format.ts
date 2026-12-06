@@ -22,17 +22,15 @@ const monthFmt = new Intl.DateTimeFormat("id-ID", {
 export const formatDate = (d: Date) => dateFmt.format(d);
 export const formatMonth = (d: Date) => monthFmt.format(d);
 
-/** Value for <input type="datetime-local"> in WIB. */
 export function toWibInput(d: Date) {
   return new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 16);
 }
 
-/** Parse <input type="datetime-local"> value as WIB. */
 export function fromWibInput(v: string) {
   return new Date(`${v}:00+07:00`);
 }
 
-/** "25 Nov – 24 Des": the period ends just before the next payday (02:00), so show the previous day. */
+// The period ends just before the next payday at 02:00, so the previous day is shown
 export function formatPeriod(p: { start: Date; end: Date }) {
   return `${formatDate(p.start)} – ${formatDate(new Date(p.end.getTime() - 3 * 3600_000))}`;
 }

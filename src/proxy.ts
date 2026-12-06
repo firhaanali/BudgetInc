@@ -9,7 +9,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Only these exact paths are public: the unlock pages, token-protected APIs, the launch screen and the icon files.
+  // Only these exact paths are public, the unlock pages, token protected APIs, the launch screen and icons
   matcher: [
     "/((?!(?:locked|open|api/ingest|api/summary|api/cron/reminders|sw\\.js|offline\\.html|splash/\\d+x\\d+\\.png|manifest\\.webmanifest|favicon\\.ico|favicon-32\\.png|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png)$|_next/).*)",
   ],

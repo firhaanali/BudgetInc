@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { config } from "./proxy";
 
-// The proxy runs (and demands a session) for every path the matcher accepts.
+// The proxy runs (and demands a session) for every path the matcher accepts
 const protectedPath = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
 
 describe("proxy matcher", () => {

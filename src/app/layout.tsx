@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "BudgetInc",
   description: "Catatan uang dari gajian ke gajian",
   appleWebApp: { capable: true, title: "BudgetInc", statusBarStyle: "default", startupImage: startupImages },
-  // Next only emits the newer `mobile-web-app-capable`; iOS still needs this one to use the startup images.
+  // Next only emits mobile-web-app-capable, but iOS needs this one for the startup images
   other: { "apple-mobile-web-app-capable": "yes" },
   icons: {
     icon: [

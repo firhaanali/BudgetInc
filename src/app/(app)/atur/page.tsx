@@ -27,7 +27,7 @@ async function Content() {
   return (
     <div className="space-y-6">
       <div className="card divide-y divide-line py-0">
-        <NavRow href="/atur/rekening" icon="bank" label="Rekening" value={`${accounts.length}`} />
+        <NavRow href="/atur/rekening" icon="bank" label="Rekening" value={`${accounts.filter((a) => a.kind === "cash" || a.kind === "credit").length}`} />
         <NavRow href="/atur/rutin" icon="repeat" label="Gaji & potongan rutin" value={monthly ? `${formatRp(monthly)}/bln` : undefined} />
         <NavRow href="/atur/batas" icon="gauge" label="Batas pengeluaran" value={limits.size ? `${limits.size} kategori` : undefined} />
         <NavRow

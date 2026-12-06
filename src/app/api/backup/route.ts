@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { readBackup } from "@/lib/backup";
 
-/** Downloads one backup file. `?name=backups/budgetinc-YYYY-MM-DD.json` */
+// ?name=backups/budgetinc-YYYY-MM-DD.json
 export async function GET(request: Request) {
   await connection();
   if (!isValidSession((await cookies()).get(SESSION_COOKIE)?.value)) {

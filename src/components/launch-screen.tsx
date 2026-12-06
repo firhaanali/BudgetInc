@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * Continues the iOS startup image inside the page: same green screen and mark, shown from the first paint
- * (installed app only) and faded out once the streamed page has finished loading, so there is no flash.
- */
+// Continues the iOS startup image in the installed app and fades out once the page has loaded
 const MIN_VISIBLE_MS = 1100;
 const FADE_MS = 600;
 
@@ -18,12 +15,12 @@ export function LaunchScreen() {
     const hide = () => {
       if (done) return;
       done = true;
-      // Keep the screen up for a moment even on a fast load, so the handoff reads as intentional.
+      // Stay up a moment even on a fast load so the handoff looks intentional
       const wait = Math.max(0, MIN_VISIBLE_MS - performance.now());
       timers.push(setTimeout(() => setPhase("fade"), wait));
       timers.push(setTimeout(() => setPhase("gone"), wait + FADE_MS + 50));
     };
-    // `load` fires after every streamed Suspense boundary has arrived, i.e. when the data is on screen.
+    // load fires after every streamed Suspense boundary has arrived
     const onLoad = () => requestAnimationFrame(hide);
     if (document.readyState === "complete") onLoad();
     else window.addEventListener("load", onLoad);

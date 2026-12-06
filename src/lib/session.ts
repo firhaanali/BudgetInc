@@ -11,11 +11,11 @@ export async function requireSession() {
   await loadCalendar();
 }
 
-/** Page-level guard so private pages never rely on the proxy alone. Also marks the render as dynamic. */
+// Private pages never rely on the proxy alone. This also makes the render dynamic
 export async function requirePageSession() {
   const store = await cookies();
   if (!isValidSession(store.get(SESSION_COOKIE)?.value)) redirect("/locked");
-  // Cookies alone can still be prerendered; this forces a real request-time render so `new Date()` is allowed.
+  // Cookies alone can still be prerendered. This forces a request time render so new Date() is allowed
   await connection();
   await loadCalendar();
 }

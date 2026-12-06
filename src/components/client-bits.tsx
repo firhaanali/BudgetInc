@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { addAccount, deleteAccount, deleteRecurring, saveSettings, setAccountBalance, updateRecurring } from "@/app/actions";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { MonthPicker } from "./date-picker";
+import { Money } from "./ui";
 
 export function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -139,7 +140,6 @@ export function AccountsEditor({ accounts }: { accounts: AccountValues[] }) {
 function AccountRow({ name, balance, kind, due_day, close_day }: AccountValues) {
   const [state, action, pending] = useActionState(setAccountBalance, undefined);
   const [credit, setCredit] = useState(kind === "credit");
-  const fmt = (n: number) => (n < 0 ? "−" : "") + "Rp " + Math.abs(n).toLocaleString("id-ID");
   const owed = balance !== null ? Math.max(0, -balance) : null;
   return (
     <details>
@@ -148,9 +148,9 @@ function AccountRow({ name, balance, kind, due_day, close_day }: AccountValues) 
         {balance === null ? (
           <span className="text-sm text-accent">Atur saldo</span>
         ) : kind === "credit" ? (
-          <span className="text-sm text-muted tabular-nums">tagihan <span className="text-ink">{fmt(owed!)}</span></span>
+          <span className="text-sm text-muted tabular-nums">tagihan <Money value={owed!} className="text-ink" /></span>
         ) : (
-          <span className="tabular-nums">{fmt(balance)}</span>
+          <Money value={balance} />
         )}
       </summary>
       <div className="space-y-3 pb-4">

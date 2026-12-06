@@ -3,7 +3,7 @@ import { sql } from "./db";
 import { loadHolidays } from "./holidays";
 import { DEFAULT_PAY_RULE, setPayRule, type PayRule } from "./time";
 
-/** Loads holidays and the user's payday rule; every period calculation depends on both. */
+// Every period calculation needs both the holidays and the payday rule
 export async function loadCalendar() {
   const [[s]] = await Promise.all([
     sql<{ payday_day: number; payday_shift: PayRule["shift"] }[]>`select payday_day, payday_shift from settings where id = 1`,

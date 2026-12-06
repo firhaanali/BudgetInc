@@ -20,7 +20,7 @@ export default function BatasPage() {
 async function Content() {
   await requirePageSession();
   const [limits, insights] = await Promise.all([getBudgetLimits(), getInsights(0)]);
-  // Average per past period helps pick a realistic limit.
+  // Average per past period helps pick a realistic limit
   const past = insights.trend.slice(0, -1).filter((p) => p.categories.length > 0);
   const rows = EXPENSE_CATEGORIES.filter((c) => c !== INVESTMENT).map((category) => {
     const totals = past.map((p) => p.categories.find((c) => c.name === category)?.amount ?? 0);

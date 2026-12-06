@@ -1,6 +1,6 @@
-// Notes typed without signal wait here on the phone until they can be sent.
-// public/offline.html writes to the same key, so keep the format in sync with it.
-export const QUEUE_KEY = "budgetinc:queue";
+// Notes typed without signal wait here on the phone until they can be sent
+// public/offline.html writes to the same key, so keep the format in sync with it
+const QUEUE_KEY = "budgetinc:queue";
 const MAX_AGE = 7 * 24 * 3600_000;
 
 export type QueuedNote = { key: string; text: string; at: number };
@@ -18,7 +18,7 @@ export function readQueue(): QueuedNote[] {
   }
 }
 
-export const QUEUE_EVENT = "budgetinc:queue";
+const QUEUE_EVENT = "budgetinc:queue";
 
 function writeQueue(list: QueuedNote[]) {
   try {

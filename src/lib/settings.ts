@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 
-export const DEFAULT_SALARY_ACCOUNT = "Rekening Gaji";
+const DEFAULT_SALARY_ACCOUNT = "Rekening Gaji";
 
 export type Settings = {
   salary_amount: number;
@@ -12,7 +12,7 @@ export type Settings = {
   salary_account: string;
 };
 
-/** The salary account falls back to the first cash account until the user picks one. */
+// Falls back to the first cash account until one is chosen
 export async function getSettings(): Promise<Settings> {
   const [s] = await sql<Settings[]>`
     select salary_amount, salary_since, reconciled_at, payday_day, payday_shift,

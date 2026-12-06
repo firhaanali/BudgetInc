@@ -9,7 +9,7 @@ export type BudgetStatus = {
   limit: number;
   spent: number;
   ratio: number;
-  /** Share of the period already passed, to compare spending pace against. */
+  // Share of the period already passed, to compare the spending pace against
   pace: number;
 };
 
@@ -18,7 +18,6 @@ export async function getBudgetLimits(): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [r.category, r.amount]));
 }
 
-/** Spending against each category limit in the current pay period, most used first. */
 export async function getBudgetStatus(now = new Date()): Promise<BudgetStatus[]> {
   const limits = await getBudgetLimits();
   if (limits.size === 0) return [];

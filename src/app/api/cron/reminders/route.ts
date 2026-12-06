@@ -1,13 +1,13 @@
 import { connection } from "next/server";
-import { safeEqual } from "@/lib/auth";
+import { bearerToken, safeEqual } from "@/lib/auth";
 import { sendDailyReminders, sendEveningReminder } from "@/lib/reminders";
 import { wibParts } from "@/lib/time";
 import { loadCalendar } from "@/lib/calendar";
 
-// Called twice a day by Vercel Cron, morning and evening WIB (see vercel.json), which sends `Authorization: Bearer <CRON_SECRET>`.
+// Vercel Cron calls this morning and evening WIB with Authorization: Bearer <CRON_SECRET>
 export async function GET(request: Request) {
   await connection();
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = bearerToken(request);
   const expected = process.env.CRON_SECRET;
   if (!expected || expected.length < 32 || !safeEqual(token, expected)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });

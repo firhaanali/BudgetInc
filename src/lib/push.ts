@@ -8,13 +8,12 @@ function configured() {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
-  // The subject identifies the sender to Apple/Google push services; the site URL avoids sharing an email address.
-  // Vercel sets VERCEL_PROJECT_PRODUCTION_URL to the production domain.
+  // The subject identifies the sender to push services. The site URL avoids sharing an email address
   webpush.setVapidDetails(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "localhost"}`, pub, priv);
   return true;
 }
 
-/** Sends to every subscribed device and drops subscriptions the push service says are gone. */
+// Drops subscriptions the push service says are gone
 export async function sendToAll(payload: PushPayload) {
   if (!configured()) return 0;
   const subs = await sql<{ endpoint: string; p256dh: string; auth: string }[]>`select endpoint, p256dh, auth from push_subscriptions`;
@@ -34,7 +33,6 @@ export async function sendToAll(payload: PushPayload) {
   return sent;
 }
 
-/** Sends a reminder only the first time its key is seen. */
 export async function notifyOnce(key: string, payload: PushPayload) {
   const [fresh] = await sql`insert into notification_log (key) values (${key}) on conflict do nothing returning key`;
   if (fresh) await sendToAll(payload);

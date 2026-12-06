@@ -46,7 +46,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   const max = Math.max(1, ...series.map((s) => s.amount));
   const maxCat = d.categories[0]?.amount ?? 1;
   const places = (selected && d.placesByCategory[selected]) || [];
-  // Transactions of the selected category in the same pay period, optionally narrowed to one place.
+  // History of the selected category in this pay period, narrowed to one place when given
   const txHref = (place?: string) => {
     const q = new URLSearchParams({ cat: selected ?? "" });
     if (offset) q.set("p", String(offset));

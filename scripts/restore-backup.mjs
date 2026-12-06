@@ -1,4 +1,4 @@
-// Restores a BudgetInc backup JSON into the database at DATABASE_URL, replacing its current data.
+// Restores a backup JSON into DATABASE_URL and replaces its current data
 // Usage: node --env-file=.env.local scripts/restore-backup.mjs <backup.json> --yes
 import fs from "node:fs";
 import postgres from "postgres";
@@ -10,7 +10,7 @@ if (!file || flag !== "--yes") {
 }
 
 const { data } = JSON.parse(fs.readFileSync(file, "utf8"));
-// Parents before children so foreign keys hold (transactions reference recurring).
+// Parent tables first so foreign keys hold
 const ORDER = ["settings", "accounts", "recurring", "transactions", "category_budgets", "wishlist", "merchant_rules"];
 const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
 
@@ -25,7 +25,7 @@ await sql.begin(async (tx) => {
     for (let i = 0; i < rows.length; i += 500) await tx`insert into ${tx(table)} ${tx(rows.slice(i, i + 500))}`;
     console.log(`${table}: ${rows.length}`);
   }
-  // Keep serial ids ahead of the restored rows.
+  // Keep serial ids ahead of the restored rows
   for (const table of ["accounts", "recurring", "transactions", "wishlist"]) {
     await tx.unsafe(`select setval(pg_get_serial_sequence('${table}', 'id'), coalesce((select max(id) from ${table}), 0) + 1, false)`);
   }

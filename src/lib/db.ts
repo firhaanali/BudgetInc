@@ -3,7 +3,7 @@ import postgres from "postgres";
 
 const globalForDb = globalThis as unknown as { sql?: postgres.Sql };
 
-// Rupiah amounts fit safely in a JS number, so parse int8 as number instead of string.
+// Rupiah amounts fit safely in a JS number, so parse int8 as number instead of string
 const int8AsNumber = {
   to: 20,
   from: [20],

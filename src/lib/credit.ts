@@ -7,11 +7,8 @@ import { daysInMonth, wibDate, wibParts } from "./time";
 
 export type CreditTerms = { due_day: number; close_day: number | null };
 
-/**
- * When a credit/PayLater purchase must be paid. A statement covers use up to its closing day
- * (end of month when none is set) and is due on the due day after that closing.
- * Shopee PayLater (closes 20th, due 31st): 21 Nov–20 Dec is due 31 Dec.
- */
+// A statement covers use up to its closing day and is due on the next due day after it
+// With closing 20 and due 31, use from 21 Nov to 20 Dec is due 31 Dec
 export function dueDateFor(usedAt: Date, { due_day, close_day }: CreditTerms) {
   const { year, month, day } = wibParts(usedAt);
   const close = close_day ?? 31;
@@ -23,7 +20,6 @@ export function dueDateFor(usedAt: Date, { due_day, close_day }: CreditTerms) {
   return wibDate(y, m, Math.min(due_day, daysInMonth(y, m)), 12);
 }
 
-/** Credit terms per credit account name. */
 export function creditTerms(accounts: AccountBalance[]) {
   return new Map(
     accounts.flatMap((a) => (a.kind === "credit" && a.due_day ? [[a.name, { due_day: a.due_day, close_day: a.close_day }] as const] : [])),
@@ -34,13 +30,10 @@ export type Bill = { account: string; amount: number; due: Date };
 
 type CreditTx = { type: string; amount: number; account: string | null; to_account: string | null; occurred_at: Date };
 
-/**
- * Unpaid bills of one credit account from its entered balance and later movements, oldest first.
- * Payments and refunds settle the oldest month first.
- */
+// Unpaid bills of one credit account, oldest first. Payments settle the oldest month first
 export function billsFromHistory(a: AccountBalance, txs: CreditTx[]): Bill[] {
   if (a.kind !== "credit" || !a.balance_at || !a.due_day) return [];
-  // Debt is positive here. The entered balance belongs to the month it was entered.
+  // Debt is positive here. The entered balance belongs to the month it was entered
   const months: { due: Date; amount: number }[] = [];
   const add = (at: Date, amount: number) => {
     const due = dueDateFor(at, { due_day: a.due_day!, close_day: a.close_day });
@@ -66,7 +59,6 @@ export function billsFromHistory(a: AccountBalance, txs: CreditTx[]): Bill[] {
   return bills;
 }
 
-/** Unpaid bills for every credit account. */
 export async function getBills(accounts: AccountBalance[]): Promise<Bill[]> {
   const bills: Bill[] = [];
   for (const a of accounts) {
@@ -82,11 +74,11 @@ export async function getBills(accounts: AccountBalance[]): Promise<Bill[]> {
 
 export type DueItem = { name: string; due: Date; amount: number };
 
-/** Cash needed in [from, to) for credit accounts: open bills plus future recurring charges billed in that window. */
+// Cash needed between from and to for open bills and recurring charges billed in that window
 export function creditDueItems(bills: Bill[], creditRecs: { r: Recurring; terms: CreditTerms }[], now: Date, from: Date, to: Date) {
   const items: DueItem[] = [];
   for (const b of bills) {
-    // An overdue bill is still owed, so count it in the window that contains now.
+    // An overdue bill is still owed, so count it in the window that contains now
     const due = b.due < now ? now : b.due;
     if (due >= from && due < to) items.push({ name: `Tagihan ${b.account}`, due, amount: b.amount });
   }
@@ -102,10 +94,7 @@ export function creditDueItems(bills: Bill[], creditRecs: { r: Recurring; terms:
 export const creditDue = (...args: Parameters<typeof creditDueItems>) =>
   creditDueItems(...args).reduce((sum, i) => sum + i.amount, 0);
 
-/**
- * Message suffix for new entries charged to a credit account, e.g. ". Tagihan Shopee PayLater 31 Des jadi Rp2.270.335",
- * so using PayLater shows right away what it adds up to.
- */
+// Suffix like ". Tagihan PayLater 31 Des jadi Rp250.000" so a PayLater charge shows its new bill
 export async function creditNotice(created: { type: string; account: string | null; occurred_at: Date }[]) {
   const charged = created.filter((t) => t.type === "expense" || t.type === "transfer");
   const names = new Set(charged.map((t) => t.account));

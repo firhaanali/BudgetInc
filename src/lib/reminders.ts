@@ -7,17 +7,13 @@ import { notifyOnce } from "./push";
 import { formatDate, formatPeriod, formatRp } from "./format";
 import { getInsights } from "./insights";
 import { backupDatabase } from "./backup";
-import { periodOf, wibDate, wibDay, wibParts } from "./time";
+import { periodOf, wibDate, wibDateKey, wibDay, wibParts } from "./time";
 
 const DAY = 24 * 3600_000;
-const dateKey = (d: Date) => {
-  const p = wibParts(d);
-  return `${p.year}-${String(p.month + 1).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
-};
 
-/** Budget warnings at 80% and 100%, once per category per pay period. */
+// Warns at 80% and 100%, once per category per pay period
 export async function checkBudgetAlerts(now = new Date()) {
-  const start = dateKey(periodOf(now).start);
+  const start = wibDateKey(periodOf(now).start);
   for (const b of await getBudgetStatus(now)) {
     const level = b.ratio >= 1 ? 100 : b.ratio >= 0.8 ? 80 : 0;
     if (!level) continue;
@@ -29,21 +25,21 @@ export async function checkBudgetAlerts(now = new Date()) {
   }
 }
 
-/** Daily reminders: payday, debits due tomorrow, credit bills due soon, and entries waiting for details. */
+// Payday, debits due tomorrow, bills due soon and entries waiting for details
 export async function sendDailyReminders(now = new Date()) {
   const d = await getDashboard(now);
-  const today = dateKey(now);
+  const today = wibDateKey(now);
 
-  if (dateKey(d.period.start) === today && d.hasSalary) {
+  if (wibDateKey(d.period.start) === today && d.hasSalary) {
     await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di ${(await getSettings()).salary_account}`, url: "/" });
   }
 
-  // Report for the period that just ended, sent on payday.
-  if (dateKey(d.period.start) === today) {
+  // Report for the period that just ended, sent on payday
+  if (wibDateKey(d.period.start) === today) {
     const r = await getInsights(-1, now);
     if (r.total > 0) {
       const top = r.categories[0];
-      await notifyOnce(`report:${dateKey(r.period.start)}`, {
+      await notifyOnce(`report:${wibDateKey(r.period.start)}`, {
         title: `Laporan ${formatPeriod(r.period)}`,
         body: `Keluar ${formatRp(r.total)}, sisa ${formatRp(r.left)}${top ? `, terbesar ${top.name}` : ""}`,
         url: "/analisis?p=-1",
@@ -57,7 +53,7 @@ export async function sendDailyReminders(now = new Date()) {
   for (const r of await getRecurring(true)) {
     if (credit.has(r.account)) continue;
     for (const due of occurrences(r, tomorrow, new Date(tomorrow.getTime() + DAY))) {
-      await notifyOnce(`rec:${r.id}:${dateKey(due)}`, {
+      await notifyOnce(`rec:${r.id}:${wibDateKey(due)}`, {
         title: `Besok ${r.name} terpotong`,
         body: `${formatRp(r.amount)} dari ${r.account}`,
         url: "/atur/rutin",
@@ -68,17 +64,17 @@ export async function sendDailyReminders(now = new Date()) {
   for (const b of d.bills) {
     const days = wibDay(b.due) - wibDay(now);
     if (days !== 3 && days !== 1) continue;
-    await notifyOnce(`bill:${b.account}:${dateKey(b.due)}:${days}`, {
+    await notifyOnce(`bill:${b.account}:${wibDateKey(b.due)}:${days}`, {
       title: `Tagihan ${b.account} ${days === 1 ? "besok" : "3 hari lagi"}`,
       body: `${formatRp(b.amount)}, jatuh tempo ${formatDate(b.due)}`,
       url: "/",
     });
   }
 
-  // Weekly backup on Sunday; a failure must not stop the reminders.
+  // Weekly backup on Sunday. A failure must not stop the reminders
   if (wibParts(now).weekday === 0) await backupDatabase(now).catch((err) => console.error("backup failed", err));
 
-  // Weekly nudge (Sunday) to compare balances with the bank, unless done in the last few days.
+  // Sunday nudge to compare balances with the bank, unless done in the last few days
   if (wibParts(now).weekday === 0) {
     const settings = await getSettings();
     if (!settings.reconciled_at || wibDay(now) - wibDay(settings.reconciled_at) >= 5) {
@@ -104,22 +100,22 @@ export async function sendDailyReminders(now = new Date()) {
   await checkBudgetAlerts(now);
 }
 
-/** Evening nudge when nothing was written down today; automatic salary and debits do not count. */
+// Evening nudge when nothing was written today. Automatic salary and debits do not count
 export async function sendEveningReminder(now = new Date()) {
   const { year, month, day } = wibParts(now);
   const [row] = await sql<{ n: number }[]>`
     select count(*)::int as n from transactions
     where source in ('manual', 'ai', 'email') and created_at >= ${wibDate(year, month, day)}`;
   if (row.n > 0) return;
-  await notifyOnce(`log:${dateKey(now)}`, {
+  await notifyOnce(`log:${wibDateKey(now)}`, {
     title: "Belum ada catatan hari ini",
     body: "Ada pengeluaran hari ini? Catat sekarang selagi ingat",
     url: "/",
   });
 }
 
-/** Money still owed between the user and friends, with the date each debt was last opened. */
-export async function getOpenDebts() {
+// Open debts with friends and the date each one was last opened
+async function getOpenDebts() {
   const rows = await sql<{ name: string; kind: "owe" | "owed"; amount: number; account: string; to_account: string | null; occurred_at: Date }[]>`
     select a.name, a.kind, t.amount, t.account, t.to_account, t.occurred_at
     from accounts a join transactions t on t.account = a.name or t.to_account = a.name
@@ -144,7 +140,7 @@ async function remindOpenDebts(now: Date) {
     debts.filter((d) => d.kind === k).map((d) => `${d.name} ${formatRp(d.amount)} (sejak ${formatDate(d.since)})`).join(", ");
   const owed = line("owed");
   const owe = line("owe");
-  await notifyOnce(`debts:${dateKey(now)}`, {
+  await notifyOnce(`debts:${wibDateKey(now)}`, {
     title: owed ? "Teman yang belum bayar" : "Utang yang belum dibayar",
     body: [owed && `Belum bayar: ${owed}`, owe && `Utang Anda: ${owe}`].filter(Boolean).join(". "),
     url: "/rencana",

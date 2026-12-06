@@ -3,10 +3,7 @@
 import { useEffect, useState } from "react";
 import { unlock } from "@/app/actions";
 
-/**
- * Access link: /open#k=<ACCESS_KEY>. The key lives in the URL fragment so it is never
- * sent to the server in the request line or written to access logs; it is posted instead.
- */
+// Access link /open#k=<ACCESS_KEY>. The key stays in the URL fragment so it never reaches server logs
 export default function OpenPage() {
   const [message, setMessage] = useState("Membuka…");
 

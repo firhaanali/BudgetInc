@@ -1,4 +1,4 @@
-// iPhone launch screen sizes (portrait). iOS only shows a startup image whose media query matches the device exactly.
+// iPhone launch screen sizes (portrait). iOS only shows a startup image whose media query matches the device exactly
 export const SPLASH_SIZES = [
   { w: 1320, h: 2868, dw: 440, dh: 956, dpr: 3 },
   { w: 1260, h: 2736, dw: 420, dh: 912, dpr: 3 },

@@ -37,7 +37,7 @@ export function TxForm({ initial, accounts, today, paydays }: { initial: Initial
   const [type, setType] = useState<TxType>(initial.type);
   const categories: readonly string[] = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const [category, setCategory] = useState(initial.category && categories.includes(initial.category) ? initial.category : categories[0]);
-  // Keep accounts that were deleted later so editing an old transaction does not drop them.
+  // Keep accounts that were deleted later so editing an old transaction does not drop them
   const options = [...new Set([...accounts, initial.account, initial.to_account].filter((a): a is string => Boolean(a)))];
 
   const pickType = (t: TxType) => {

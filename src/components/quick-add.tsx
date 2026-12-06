@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 
 const MAX_SIDE = 1600;
 
-/** Downscales a photo on the phone so the upload stays small; returns a JPEG data URL. */
+// Shrinks the photo on the phone so the upload stays small
 async function shrink(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -41,7 +41,7 @@ export function QuickAdd() {
     }
   };
 
-  // Sends notes typed without signal, oldest first, and stops at the first one that still cannot go through.
+  // Sends queued notes oldest first and stops at the first one that still fails
   const flush = useCallback(async () => {
     if (flushing.current || !navigator.onLine) return;
     const list = readQueue();
@@ -58,7 +58,7 @@ export function QuickAdd() {
         else unreadable++;
       }
     } catch {
-      // Still offline in practice; the rest stays queued for the next try.
+      // Still offline, the rest waits for the next try
     } finally {
       flushing.current = false;
     }
@@ -75,7 +75,7 @@ export function QuickAdd() {
 
   useEffect(() => {
     const onVisible = () => document.visibilityState === "visible" && flush();
-    // Right after the page settles, send anything left from the last time without signal.
+    // Right after the page settles, send anything left from the last time without signal
     const first = setTimeout(flush, 0);
     window.addEventListener("online", flush);
     document.addEventListener("visibilitychange", onVisible);

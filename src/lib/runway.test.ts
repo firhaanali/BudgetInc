@@ -8,7 +8,7 @@ const base = { now, payday: nextPay, horizonDays: 180 };
 
 describe("simulate", () => {
   it("reports the money left before payday when it lasts", () => {
-    // 23 days of spending until the day before payday (30 Nov .. 22 Dec).
+    // 23 days of spending until the day before payday (30 Nov .. 22 Dec)
     const r = simulate({ ...base, money: 1_000_000, dailyPace: 20_000, events: [] });
     expect(r.leftAtPayday).toBe(1_000_000 - 23 * 20_000);
   });
@@ -31,7 +31,7 @@ describe("simulate", () => {
 
   it("runs out without income at the expected pace", () => {
     const r = simulate({ ...base, money: 300_000, dailyPace: 100_000, events: [] });
-    // 100k is spent on each day after today: gone after day 3, negative on day 4.
+    // 100k is spent each day after today, gone after day 3 and negative on day 4
     expect(r.emptyOn?.getTime()).toBe(now.getTime() + 4 * 24 * 3600_000);
   });
 });

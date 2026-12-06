@@ -4,7 +4,6 @@ import type { Period } from "@/lib/time";
 
 type View = "transactions" | "analisis";
 
-/** Shared header for the history views: period stepper, view switch and the payday-to-payday bar. */
 export function PeriodHeader({ period, offset, view, now }: { period: Period; offset: number; view: View; now: Date }) {
   const href = (v: View, o: number) => `/${v}${o ? `?p=${o}` : ""}`;
   const progress = Math.min(1, Math.max(0, (now.getTime() - period.start.getTime()) / (period.end.getTime() - period.start.getTime())));

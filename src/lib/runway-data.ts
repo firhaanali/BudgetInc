@@ -7,10 +7,7 @@ import { wibDay } from "./time";
 
 const HORIZON_DAYS = 180;
 
-/**
- * How long current money lasts: with the coming salary (does it reach payday?) and without any income
- * (how many days until it runs out). Uses real balances, scheduled debits, credit bills and the everyday pace.
- */
+// How long current money lasts, with the coming salary and without any income
 export async function getRunway(now = new Date()) {
   const [d, recs] = await Promise.all([getDashboard(now), getRecurring(true)]);
   const cash = d.accounts.filter((a) => a.kind === "cash" && a.balance !== null);
@@ -34,7 +31,7 @@ export async function getRunway(now = new Date()) {
 
   const withSalary = simulate({ ...base, events: [...debits, ...salary] });
 
-  // The daily spending that would leave exactly zero on the day before payday.
+  // The daily spending that would leave exactly zero on the day before payday
   const paydayDay = wibDay(d.period.end);
   const spendDays = Math.max(1, paydayDay - wibDay(now) - 1);
   const dueBeforePayday = debits.filter((e) => wibDay(e.at) < paydayDay).reduce((s, e) => s + e.amount, 0);

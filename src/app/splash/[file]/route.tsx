@@ -1,8 +1,7 @@
 import { ImageResponse } from "next/og";
 import { SPLASH_SIZES } from "@/lib/splash";
 
-// Launch screen: the app mark (payday bar with today marker) on the card green, with the name below.
-// Built once per size at deploy time and served as a static PNG, so iOS gets it instantly.
+// iOS launch screen per device size, rendered once at build time and served as a static PNG
 export function generateStaticParams() {
   return SPLASH_SIZES.map((s) => ({ file: `${s.w}x${s.h}.png` }));
 }

@@ -22,7 +22,7 @@ async function Content() {
     <div className="space-y-3">
       <AccountsEditor
         accounts={balances.flatMap(({ name, balance, kind, due_day, close_day }) =>
-          // Friend debts are managed under Rencana, not as bank accounts.
+          // Friend debts are managed under Rencana, not as bank accounts
           kind === "cash" || kind === "credit" ? [{ name, balance, kind, due_day, close_day }] : [],
         )}
       />

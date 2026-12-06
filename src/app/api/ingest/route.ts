@@ -1,18 +1,15 @@
 import { after } from "next/server";
 import { ingest } from "@/lib/ingest";
 import { checkBudgetAlerts } from "@/lib/reminders";
-import { safeEqual } from "@/lib/auth";
+import { bearerToken, safeEqual } from "@/lib/auth";
 import { creditNotice } from "@/lib/credit";
+import { formatRp } from "@/lib/format";
 import { loadCalendar } from "@/lib/calendar";
 
-/**
- * Called by iOS Shortcuts.
- * POST { "text": "makan 25rb" }        -> parse a quick note
- * POST { "email": "<email body>" }     -> parse a bank notification email
- * Header: Authorization: Bearer <INGEST_TOKEN>
- */
+// Called by iOS Shortcuts with Authorization: Bearer <INGEST_TOKEN>
+// Body { "text": "makan 25rb" } for a note or { "email": "..." } for a bank email
 export async function POST(request: Request) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = bearerToken(request);
   if (!safeEqual(token, process.env.INGEST_TOKEN)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -46,8 +43,7 @@ function summarize(r: Awaited<ReturnType<typeof ingest>>) {
   if (r.duplicate) return "Email ini sudah pernah dicatat";
   if (r.created.length === 0 && r.skipped.length === 0) return "Tidak ada transaksi yang terbaca";
   if (r.created.length === 0) return "Dilewati: sudah tercatat otomatis";
-  const rp = (n: number) => "Rp" + n.toLocaleString("id-ID");
-  const parts = r.created.map((t) => `${t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}${rp(t.amount)} ${t.note ?? t.category}`);
+  const parts = r.created.map((t) => `${t.type === "income" ? "+" : t.type === "expense" ? "-" : ""}${formatRp(t.amount)} ${t.note ?? t.category}`);
   if (r.skipped.length) parts.push(`${r.skipped.length} dilewati (sudah tercatat)`);
   const review = r.created.some((t) => t.needs_review) ? ". Lengkapi detailnya di app" : "";
   return "Tercatat: " + parts.join(", ") + review;

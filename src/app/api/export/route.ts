@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { sql } from "@/lib/db";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { periodOf, shiftPeriod } from "@/lib/time";
-import { formatPeriod } from "@/lib/format";
+import { formatPeriod, toWibInput } from "@/lib/format";
 import { csvCell } from "@/lib/csv";
 import { loadCalendar } from "@/lib/calendar";
 
@@ -23,9 +23,9 @@ type Row = {
 const TYPES: Record<string, string> = { expense: "Keluar", income: "Masuk", transfer: "Pindah" };
 const SOURCES: Record<string, string> = { manual: "Manual", ai: "AI", email: "Email bank", recurring: "Rutin", salary: "Gaji" };
 
-const wib = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+const wib = (d: Date) => toWibInput(d).replace("T", " ");
 
-/** CSV export. `?p=<offset>` exports one pay period (0 = current); without it, everything. */
+// ?p=<offset> exports one pay period, 0 is the current one. Without it everything is exported
 export async function GET(request: Request) {
   await connection();
   if (!isValidSession((await cookies()).get(SESSION_COOKIE)?.value)) {
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
       .map(csvCell)
       .join(","),
   );
-  // BOM so Excel opens the file as UTF-8.
+  // BOM so Excel opens the file as UTF-8
   const csv = "﻿" + [header.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
   const name = period ? `budgetinc-${formatPeriod(period).replace(/\s+/g, "")}.csv` : "budgetinc-semua.csv";
 

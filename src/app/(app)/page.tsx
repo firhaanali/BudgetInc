@@ -20,7 +20,7 @@ export default function HomePage() {
 async function Dashboard() {
   await requirePageSession();
   const [d, review, budgets] = await Promise.all([getDashboard(), getNeedsReview(), getBudgetStatus()]);
-  // Right after payday, point to the report of the period that just ended.
+  // Right after payday, point to the report of the period that just ended
   const report = d.elapsedDays <= 3 ? await getInsights(-1) : null;
   const setBalances = d.accounts.filter((b) => b.kind === "cash" && b.balance !== null);
   const billsByAccount = new Map<string, { amount: number; due: Date }>();
@@ -160,8 +160,8 @@ async function Dashboard() {
 
 function GetStarted({ salary, balances }: { salary: boolean; balances: boolean }) {
   const steps = [
-    { done: salary, href: "/atur/rutin", label: "Isi gaji, tanggal gajian, dan rekening gaji" },
     { done: balances, href: "/atur/rekening", label: "Tambah rekening dan isi saldo sekarang" },
+    { done: salary, href: "/atur/rutin", label: "Isi gaji, tanggal gajian, dan rekening gaji" },
     { done: false, href: "/atur/rutin", label: "Tambah cicilan, kos, atau langganan bulanan (kalau ada)" },
   ];
   return (

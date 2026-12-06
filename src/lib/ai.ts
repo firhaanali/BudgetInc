@@ -1,4 +1,5 @@
 import "server-only";
+import { toWibInput } from "./format";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, normalizeCategory, type TxType } from "./categories";
 
 export type ParsedTx = {
@@ -58,9 +59,9 @@ service, not the subtotal), merchant = store name, note = what was bought in a f
 date/time if readable, account from the printed payment method (cash/tunai -> "Cash", QRIS/debit/card -> null unless
 the bank or wallet is named). If the photo is not a receipt or the total is unreadable, return {"transactions":[]}.`;
 
-/** Optional `image` is a JPEG data URL (a receipt photo) sent alongside the text. */
+// image is an optional receipt photo as a JPEG data URL
 export async function parseWithAI(input: string, now: Date, accounts: string[], salaryAccount: string, image?: string): Promise<ParsedTx[]> {
-  const nowWib = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 16) + "+07:00";
+  const nowWib = toWibInput(now) + "+07:00";
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -93,7 +94,7 @@ export async function parseWithAI(input: string, now: Date, accounts: string[], 
   return normalizeParsed(Array.isArray(json?.transactions) ? json.transactions : [], now);
 }
 
-/** Turns the model's raw JSON items into safe transactions: drops bad amounts, unknown categories and future dates. */
+// Drops bad amounts, unknown categories and future dates from the model output
 export function normalizeParsed(list: unknown[], now: Date): ParsedTx[] {
   return list.flatMap((raw) => {
     const t = raw as Record<string, unknown>;
@@ -118,7 +119,7 @@ export function normalizeParsed(list: unknown[], now: Date): ParsedTx[] {
   });
 }
 
-/** Strips HTML, masks account/card numbers, and trims a bank email before it leaves the server. */
+// Strips HTML, masks account numbers and trims a bank email before it leaves the server
 export function cleanEmail(raw: string) {
   return raw
     .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ")

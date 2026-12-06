@@ -45,7 +45,6 @@ export function Icon({ name, className = "h-[18px] w-[18px]" }: { name: string; 
   );
 }
 
-/** Category glyph in a soft round tile, used as the leading element of list rows. */
 export function CategoryBadge({ name, size = "h-9 w-9" }: { name: string; size?: string }) {
   return (
     <span className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-soft text-muted`}>

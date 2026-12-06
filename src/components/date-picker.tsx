@@ -22,10 +22,7 @@ function label(date: string) {
   return `${d} ${SHORT[m - 1]}`;
 }
 
-/**
- * Date and time input for transactions. `value` and `today` are WIB "YYYY-MM-DDTHH:MM" / "YYYY-MM-DD" strings.
- * Paydays are marked so it is easy to see which budget period a date falls in.
- */
+// value and today are WIB strings. Paydays are marked so the budget period of a date is easy to see
 export function DateTimePicker({ name, value, today, paydays }: { name: string; value: string; today: string; paydays: string[] }) {
   const [date, setDate] = useState(value.slice(0, 10));
   const [time, setTime] = useState(value.slice(11, 16));
@@ -107,7 +104,7 @@ export function DateTimePicker({ name, value, today, paydays }: { name: string; 
   );
 }
 
-/** Month picker for installment/subscription ranges. Value is "YYYY-MM" or "" when optional and empty. */
+// Value is YYYY-MM, or empty when optional
 export function MonthPicker({ name, value, optional, placeholder = "Pilih bulan" }: { name: string; value: string; optional?: boolean; placeholder?: string }) {
   const [current, setCurrent] = useState(value);
   const [open, setOpen] = useState(false);

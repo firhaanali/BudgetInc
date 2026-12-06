@@ -1,9 +1,9 @@
 import { cacheLife } from "next/cache";
 
-// Public holidays and cuti bersama (SKB 3 Menteri). Payday moves past these days.
+// Public holidays and cuti bersama. Payday moves past these days
 const SOURCE = "https://raw.githubusercontent.com/guangrei/APIHariLibur_V2/main/calendar.json";
 
-// Used when the source is unreachable, or for years it does not cover yet.
+// Used when the source is unreachable, or for years it does not cover yet
 const FALLBACK = [
   "2026-01-01", "2026-01-16", "2026-02-16", "2026-02-17", "2026-03-18", "2026-03-19", "2026-03-20",
   "2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24", "2026-04-03", "2026-04-05", "2026-05-01",
@@ -19,7 +19,7 @@ let active = new Set(FALLBACK);
 
 export const isHoliday = (isoDate: string) => active.has(isoDate);
 
-// Throws on failure so a bad response is never cached; the caller falls back instead.
+// Throws on failure so a bad response is never cached and the caller falls back
 async function fetchHolidays(): Promise<string[]> {
   "use cache";
   cacheLife("days");
@@ -27,12 +27,12 @@ async function fetchHolidays(): Promise<string[]> {
   if (!res.ok) throw new Error(`Holiday source returned ${res.status}`);
   const data: Record<string, { holiday?: boolean }> = await res.json();
   const dates = Object.keys(data).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && data[k]?.holiday === true);
-  // Bounds what a broken or tampered file could do.
+  // Bounds what a broken or tampered file could do
   if (dates.length < 3 || dates.length > 600) throw new Error(`Holiday source looks wrong (${dates.length} dates)`);
   return dates;
 }
 
-/** Loads holidays from the source, keeping fallback dates for any year the source does not cover. */
+// Fallback dates stay for any year the source does not cover
 export async function loadHolidays() {
   try {
     const fetched = await fetchHolidays();

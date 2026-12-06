@@ -30,7 +30,7 @@ async function TransactionList({ searchParams }: { searchParams: PageProps<"/tra
   const offset = Number.isFinite(raw) ? Math.max(-120, Math.min(0, raw)) : 0;
   const filter = { q: one(sp.q), category: one(sp.cat), account: one(sp.acc), type: one(sp.type) };
   const filtered = Boolean(filter.q || filter.category || filter.account || filter.type || sp.all === "1");
-  // A text search looks through everything; plain filters stay inside the chosen period unless "all" is picked.
+  // A text search covers every period. Plain filters stay in the chosen period unless all is picked
   const allTime = sp.all === "1" || (Boolean(filter.q) && sp.all !== "0");
   await syncScheduled();
   const now = new Date();

@@ -49,3 +49,7 @@ npm test
 ```
 
 Semua perhitungan tanggal memakai WIB (UTC+7) dan kalender libur Indonesia.
+
+## Lisensi
+
+[MIT](LICENSE). Bebas dipakai, diubah, dan di-fork, asalkan menyertakan file lisensi.

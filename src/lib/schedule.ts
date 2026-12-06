@@ -37,7 +37,7 @@ function inSchedule(r: Recurring, year: number, month: number) {
   return key >= ym(r.start_month) && (!r.end_month || key <= ym(r.end_month));
 }
 
-/** Due dates of a recurring item inside [from, to). */
+// Due dates from from up to but not including to
 export function occurrences(r: Recurring, from: Date, to: Date): Date[] {
   const out: Date[] = [];
   const f = wibParts(from);
@@ -53,13 +53,13 @@ export function occurrences(r: Recurring, from: Date, to: Date): Date[] {
   return out;
 }
 
-/** Installment progress: how many payments in total and how many remain after `now`. */
+// Total payments and how many remain after now
 export function installmentProgress(r: Recurring, now: Date) {
   if (!r.end_month) return null;
   const [sy, sm] = r.start_month.split("-").map(Number);
   const [ey, em] = r.end_month.split("-").map(Number);
   const total = (ey - sy) * 12 + (em - sm) + 1;
-  // em is 1-based, so wibDate(ey, em, 1) is the first day after end_month.
+  // em is 1-based, so wibDate(ey, em, 1) is the first day after end_month
   const remaining = occurrences(r, new Date(now.getTime() + 1), wibDate(ey, em, 1)).length;
   return { total, remaining, paid: total - remaining, remainingAmount: remaining * r.amount };
 }
@@ -69,16 +69,14 @@ export function nextDue(r: Recurring, now: Date): Date | null {
   return occurrences(r, now, wibDate(year, month + 13, 1))[0] ?? null;
 }
 
-/**
- * Writes salary and recurring debits that are due by `now` as transactions.
- * Idempotent through dedupe keys, so it is safe to call on every request.
- */
+// Writes salary and recurring debits due by now as transactions
+// Dedupe keys make it safe to call on every request
 export async function syncScheduled(now = new Date()) {
   const settings = await getSettings();
   const rows: Record<string, unknown>[] = [];
 
   if (settings.salary_amount > 0 && settings.salary_since) {
-    // Walk the months each payday belongs to; a moved payday can land in the month before, so start one early.
+    // Walk the month each payday belongs to. A moved payday can land in the month before, so start one early
     const since = wibParts(settings.salary_since);
     for (let month = since.month - 1; ; month++) {
       const pay = payday(since.year, month);

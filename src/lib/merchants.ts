@@ -11,10 +11,8 @@ export async function getMerchantRule(merchant: string | null): Promise<Merchant
   return rule ?? null;
 }
 
-/**
- * Remembers the category and account the user picked for a merchant, then fills in other entries from the
- * same merchant that are still waiting for details. Returns how many waiting entries were completed.
- */
+// Remembers the category and account picked for a merchant and fills in its waiting entries
+// Returns how many were filled
 export async function learnMerchant(merchant: string | null, category: string, account: string | null): Promise<number> {
   const key = merchantKey(merchant);
   if (!key) return 0;

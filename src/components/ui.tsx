@@ -61,9 +61,8 @@ export function Section({ title, action, children, id }: { title: string; action
   );
 }
 
-/** A tappable settings-style row: icon, label, value and chevron. */
 export function NavRow({ href, icon, label, value, external }: { href: string; icon: string; label: string; value?: React.ReactNode; external?: boolean }) {
-  // Downloads must be plain links so the browser fetches the file instead of client-side routing.
+  // Downloads must be plain links so the browser fetches the file instead of client-side routing
   const Tag = external ? "a" : Link;
   return (
     <Tag href={href} className="flex h-14 items-center gap-3 transition-colors active:bg-soft">

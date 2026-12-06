@@ -1,13 +1,15 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "bi_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
+const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function sessionToken() {
   return createHmac("sha256", process.env.SESSION_SECRET ?? "")
     .update(`session:${process.env.ACCESS_KEY ?? ""}`)
     .digest("hex");
 }
+
+export const bearerToken = (request: Request) => request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
 
 export function safeEqual(a: string | undefined | null, b: string | undefined | null) {
   if (!a || !b) return false;
@@ -16,7 +18,7 @@ export function safeEqual(a: string | undefined | null, b: string | undefined | 
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-// A short key could be guessed by repeated attempts, so refuse to run with one.
+// A short key could be guessed by repeated attempts, so refuse to run with one
 const configured = () => (process.env.ACCESS_KEY?.length ?? 0) >= 32 && Boolean(process.env.SESSION_SECRET);
 
 export function isValidAccessKey(key: string | undefined | null) {

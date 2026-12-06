@@ -24,10 +24,7 @@ export type IngestResult = {
 
 const THREE_DAYS = 3 * 24 * 3600_000;
 
-/**
- * Parses free text or a bank email with AI and records the transactions.
- * Bank emails for auto-debits and salary are skipped when the scheduler already recorded them.
- */
+// Bank emails for salary and auto debits are skipped when the scheduler already recorded them
 export async function ingest(
   input: string,
   source: "ai" | "email",
@@ -37,7 +34,7 @@ export async function ingest(
   const text = source === "email" ? cleanEmail(input) : input.trim().slice(0, 1000) || (image ? "Foto struk" : "");
   if (!text) return { created: [], skipped: [] };
 
-  // The same email, photo, or note sent again by the phone (e.g. after a dropped connection) is recorded only once.
+  // The same email, photo or note sent again by the phone is recorded only once
   const hash = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
   const emailKey =
     source === "email" ? "email:" + hash(text) : image ? "receipt:" + hash(image) : key ? "note:" + hash(key) : null;
@@ -46,7 +43,7 @@ export async function ingest(
     if (seen) return { created: [], skipped: [], duplicate: true };
   }
 
-  // A bank notification describes one transaction; cap it so a crafted email cannot flood the ledger.
+  // A bank email describes one transaction, so the count is capped against crafted emails
   const [accounts, { salary_account }] = await Promise.all([getAccounts(), getSettings()]);
   const parsed = (await parseWithAI(text, now, accounts, salary_account, image)).slice(0, source === "email" ? 2 : image ? 1 : 10);
   const result: IngestResult = { created: [], skipped: [] };
@@ -64,15 +61,15 @@ export async function ingest(
         continue;
       }
     }
-    // Only the user's own notes may create accounts; a bank email can only match existing ones.
+    // Only the user's own notes may create accounts. A bank email can only match existing ones
     const opts = { create: source === "ai" };
-    // A merchant the user corrected before keeps the category and account they chose.
+    // A merchant the user corrected before keeps the category and account they chose
     const rule = p.type === "expense" ? await getMerchantRule(p.merchant) : null;
     const category = rule?.category ?? p.category;
     const account = (await resolveAccount(p.account, accounts, opts)) ?? rule?.account ?? (source === "email" ? salary_account : null);
     const toAccount = p.type === "transfer" ? await resolveAccount(p.to_account, accounts, opts) : null;
-    // Quick notes like "makan 25rb" are saved right away and flagged so the place and account can be filled in later.
-    // A friend paying is already fully described by who paid; no place needed.
+    // Quick notes are saved right away and flagged so place and account can be added later
+    // A friend paying needs no place
     const owedToFriend = /^utang\b/i.test(account ?? "");
     const needsReview =
       !account || (p.type === "transfer" ? !toAccount : p.type === "expense" && !p.merchant && !owedToFriend);

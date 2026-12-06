@@ -27,7 +27,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const rupiah = (v: string) => Number(v.replace(/\D/g, ""));
 
 export async function unlock(_: FormState, form: FormData): Promise<FormState> {
-  // Accept either the bare key or the whole access link.
+  // Accept either the bare key or the whole access link
   const raw = str(form, "key");
   const key = raw.match(/[?&#]k=([^&\s]+)/)?.[1] ?? raw;
   if (!isValidAccessKey(decodeURIComponent(key))) return { message: "Kunci tidak cocok" };
@@ -37,10 +37,8 @@ export async function unlock(_: FormState, form: FormData): Promise<FormState> {
 
 const QUEUE_MAX_AGE = 7 * 24 * 3600_000;
 
-/**
- * Records a typed note. `key` identifies the note on the phone so a retry after a dropped connection is not saved twice;
- * `typedAt` is when it was typed, so a note queued offline keeps its own time and "kemarin" still means the right day.
- */
+// key identifies the note on the phone so a retry is not saved twice
+// typedAt keeps the time of a note queued offline, so kemarin still means the right day
 export async function quickAdd(text: string, key?: string, typedAt?: number): Promise<FormState & { retry?: boolean }> {
   await requireSession();
   text = String(text ?? "").trim();
@@ -60,7 +58,7 @@ export async function quickAdd(text: string, key?: string, typedAt?: number): Pr
       .filter((b) => touched.has(b.category) && b.ratio >= 0.8)
       .map((b) => `. ${b.category} sudah ${Math.round(b.ratio * 100)}% dari batas`)
       .join("");
-    // Entries dated before an account's entered balance are already part of that balance, so they do not move it.
+    // Entries dated before an account's entered balance are already part of that balance, so they do not move it
     const snapshots = new Map((await getAccountBalances()).filter((a) => a.balance_at).map((a) => [a.name, a.balance_at!]));
     const before = r.created.filter((t) => t.account && snapshots.has(t.account) && t.occurred_at <= snapshots.get(t.account)!);
     const past = before.length
@@ -106,7 +104,7 @@ export async function saveTransaction(_: FormState, form: FormData): Promise<For
   } else {
     await sql`insert into transactions ${sql({ ...values, source: "manual" })}`;
   }
-  // What the user picks for a place is reused for later entries from it, and completes others still waiting.
+  // The choice for a place is reused for later entries and fills in ones still waiting
   if (type === "expense" && values.merchant) await learnMerchant(values.merchant, values.category, account);
   after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
   revalidatePath("/", "layout");
@@ -136,7 +134,7 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
   if (end && end < start) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };
 
   const now = new Date();
-  // Optionally count a debit that already happened this period so the current budget is accurate.
+  // Optionally count a debit that already happened this period so the current budget is accurate
   const trackFrom = form.get("include_current") === "on" ? periodOf(now).start : now;
   const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? (await getSettings()).salary_account;
   await sql`
@@ -162,9 +160,9 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   if (!["before", "after", "none"].includes(shift)) return { message: "Pilihan hari libur tidak valid" };
   const account = await resolveAccount(str(form, "salary_account"), await getAccounts(), { create: false });
   await sql`update settings set payday_day = ${day}, payday_shift = ${shift}, salary_account = coalesce(${account}, salary_account) where id = 1`;
-  // Periods depend on the payday just saved.
+  // Periods depend on the payday just saved
   await loadCalendar();
-  // Start counting salary from the current period so this month's payday is included.
+  // Start counting salary from the current period so this month's payday is included
   await sql`
     update settings
     set salary_amount = ${salary},
@@ -184,7 +182,7 @@ export async function addAccount(_: FormState, form: FormData): Promise<FormStat
 
 export async function deleteAccount(form: FormData) {
   await requireSession();
-  // Past transactions keep the name as text, so history stays readable.
+  // Past transactions keep the name as text, so history stays readable
   await sql`delete from accounts where name = ${str(form, "name")}`;
   revalidatePath("/", "layout");
 }
@@ -201,7 +199,7 @@ export async function setAccountBalance(_: FormState, form: FormData): Promise<F
   if (credit && closeDay !== null && !(Number.isInteger(closeDay) && closeDay >= 1 && closeDay <= 31)) {
     return { message: "Tanggal tutup tagihan 1–31, atau kosongkan" };
   }
-  // A credit account stores what is owed as a negative balance.
+  // A credit account stores what is owed as a negative balance
   const balance = credit ? -rupiah(raw) : rupiah(raw) * (raw.trim().startsWith("-") ? -1 : 1);
   await sql`
     update accounts
@@ -245,7 +243,7 @@ export async function updateRecurring(_: FormState, form: FormData): Promise<For
   if (!(day >= 1 && day <= 31)) return { message: "Tanggal potong harus 1–31" };
   if (end && !/^\d{4}-\d{2}$/.test(end)) return { message: "Bulan terakhir tidak valid" };
   const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? (await getSettings()).salary_account;
-  // Only future debits change; ones already recorded keep their amount and account.
+  // Only future debits change. Recorded ones keep their amount and account
   const [row] = await sql`
     update recurring
     set name = ${name}, amount = ${amount}, day_of_month = ${day}, account = ${account},
@@ -262,7 +260,7 @@ const PUSH_HOSTS = [".push.apple.com", "fcm.googleapis.com", "updates.push.servi
 
 export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
   await requireSession();
-  // The server later POSTs to this URL, so accept only real push services (no arbitrary or internal hosts).
+  // The server later posts to this URL, so only real push services are accepted
   let host = "";
   try {
     const url = new URL(sub.endpoint);
@@ -302,7 +300,6 @@ export async function saveBudgets(_: FormState, form: FormData): Promise<FormSta
 
 const MAX_RECEIPT_CHARS = 1_800_000;
 
-/** Reads a receipt photo (resized JPEG data URL from the client) with AI and records it like a quick note. */
 export async function scanReceipt(image: string, note: string): Promise<FormState> {
   await requireSession();
   if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_RECEIPT_CHARS) {
@@ -326,7 +323,7 @@ export async function scanReceipt(image: string, note: string): Promise<FormStat
 
 const personName = (v: string) => v.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().replace(/\s+/g, " ").slice(0, 20);
 
-/** Records money between the user and a friend: a friend paying for the user, or the user paying/lending for a friend. */
+// A friend paying for the user, or the user paying or lending for a friend
 export async function addDebt(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
   const owe = str(form, "direction") !== "owed";
@@ -339,7 +336,7 @@ export async function addDebt(_: FormState, form: FormData): Promise<FormState> 
   const note = str(form, "note").slice(0, 80) || null;
 
   if (owe) {
-    // The friend paid: it is spending now, and cash leaves only when the user pays them back.
+    // The friend paid, so it is spending now and cash leaves only when the user pays back
     await sql`insert into transactions ${sql({
       type: "expense", amount, category: normalizeCategory("expense", str(form, "category")), note, merchant: null,
       account: debtAccount, to_account: null, needs_review: false, source: "manual", occurred_at: new Date(),
@@ -356,7 +353,6 @@ export async function addDebt(_: FormState, form: FormData): Promise<FormState> 
   return { ok: true, message: owe ? `Utang ke ${person} dicatat` : `${person} berutang, dicatat` };
 }
 
-/** Settles the whole outstanding amount with a friend through one of the user's accounts. */
 export async function settleDebt(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
   const name = str(form, "name");
@@ -376,10 +372,8 @@ export async function settleDebt(_: FormState, form: FormData): Promise<FormStat
   return { ok: true, message: "Lunas" };
 }
 
-/**
- * Compares the real balance of each account with the app and records the difference, so money that left
- * without being written down shows up in the analysis instead of silently skewing the balance.
- */
+// Records the gap between the real and app balance of each account,
+// so spending that was never written down shows up in the analysis
 export async function reconcileBalances(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
   const balances = await getAccountBalances();

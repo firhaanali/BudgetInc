@@ -80,13 +80,13 @@ create table if not exists push_subscriptions (
   created_at timestamptz not null default now()
 );
 
--- One row per reminder already sent, so a reminder never repeats.
+-- Reminders already sent, so none is sent twice
 create table if not exists notification_log (
   key text primary key,
   sent_at timestamptz not null default now()
 );
 
--- What the user chose for a merchant, applied to later entries from the same place.
+-- Category and account the user chose for a merchant, reused for later entries
 create table if not exists merchant_rules (
   key text primary key,
   category text not null,
@@ -94,15 +94,15 @@ create table if not exists merchant_rules (
   updated_at timestamptz not null default now()
 );
 
--- 'owe' = money the user owes a friend (negative balance), 'owed' = money a friend owes the user.
+-- owe is money the user owes a friend, owed is money a friend owes the user
 alter table accounts drop constraint if exists accounts_kind_check;
 alter table accounts add constraint accounts_kind_check check (kind in ('cash', 'credit', 'owe', 'owed') and (due_day is null or due_day between 1 and 31));
 
 alter table settings add column if not exists reconciled_at timestamptz;
 alter table settings add column if not exists payday_day int not null default 25 check (payday_day between 1 and 31);
 alter table settings add column if not exists payday_shift text not null default 'before' check (payday_shift in ('before', 'after', 'none'));
--- Account the salary lands in; null until chosen, then the first cash account is used.
+-- Null until chosen, then the first cash account is used
 alter table settings add column if not exists salary_account text;
 
--- Day a credit statement closes (e.g. Shopee PayLater: 21st–20th). Null = calendar month.
+-- Day a credit statement closes. Null means it follows the calendar month
 alter table accounts add column if not exists close_day int check (close_day between 1 and 31);

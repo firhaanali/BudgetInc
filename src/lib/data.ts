@@ -34,7 +34,7 @@ export async function getTransactions(p: Period): Promise<Tx[]> {
 
 export type TxFilter = { q?: string; category?: string; account?: string; type?: string };
 
-/** Transactions matching a text search and filters, inside a period or across all time when `period` is null. */
+// A null period searches all time
 export async function searchTransactions(f: TxFilter, period: Period | null, limit = 300): Promise<Tx[]> {
   const like = f.q ? `%${f.q.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
   return sql<Tx[]>`
@@ -57,10 +57,7 @@ export async function getTransaction(id: number): Promise<Tx | undefined> {
   return t;
 }
 
-/**
- * Transfers between own accounts are ignored. Investments are kept apart from spending
- * but still reduce what is left to spend.
- */
+// Transfers between own accounts are ignored. Investments are kept apart from spending but still reduce what is left
 export function totals(txs: Tx[]) {
   let income = 0;
   let expense = 0;
@@ -85,7 +82,7 @@ export function totals(txs: Tx[]) {
   return { income, expense, invested, variable, categories };
 }
 
-/** Everything that must be paid in [from, to): recurring debits from cash accounts and credit bills, by date. */
+// Recurring debits from cash accounts and credit bills due between from and to, by date
 function dueItems(recs: Recurring[], credit: Parameters<typeof creditDueItems>): DueItem[] {
   const [, , , from, to] = credit;
   const items = recs.flatMap((r) => occurrences(r, from, to).map((due) => ({ name: r.name, due, amount: r.amount })));
@@ -93,14 +90,14 @@ function dueItems(recs: Recurring[], credit: Parameters<typeof creditDueItems>):
 }
 const sum = (items: DueItem[]) => items.reduce((s, i) => s + i.amount, 0);
 
-/** When manual/AI/email tracking started; periods before this are incomplete. */
+// Periods before tracking started are incomplete
 async function trackingSince(): Promise<Date | null> {
   const [row] = await sql<{ since: Date | null }[]>`
     select min(created_at) as since from transactions where source in ('manual', 'ai', 'email')`;
   return row?.since ?? null;
 }
 
-/** Average variable spending of up to 3 fully tracked past periods. */
+// Average variable spending of up to 3 fully tracked past periods
 async function averageVariable(current: Period): Promise<number | null> {
   const since = await trackingSince();
   if (!since) return null;
@@ -113,7 +110,7 @@ async function averageVariable(current: Period): Promise<number | null> {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
 
-// Bills, installments and big purchases happen once a period; only small everyday spending scales with days.
+// Bills, installments and big purchases happen once a period. Only small everyday spending scales with days
 const ONE_OFF_CATEGORIES = new Set(["Cicilan", "Tagihan", "Tempat Tinggal", "Langganan", "Transfer Keluar"]);
 const ONE_OFF_MIN_AMOUNT = 250_000;
 const isEveryday = (t: Tx) =>
@@ -132,7 +129,7 @@ export async function getDashboard(now = new Date()) {
     getSettings(),
     getAccountBalances(),
   ]);
-  // Debits charged to a credit account cost cash only when that bill is due.
+  // Debits charged to a credit account cost cash only when that bill is due
   const terms = creditTerms(accounts);
   const recs = allRecs.filter((r) => !terms.has(r.account));
   const creditRecs = allRecs.filter((r) => terms.has(r.account)).map((r) => ({ r, terms: terms.get(r.account)! }));
@@ -150,8 +147,7 @@ export async function getDashboard(now = new Date()) {
   const dueNext = dueItems(recs, [bills, creditRecs, now, next.start, next.end]);
   const fixedNext = sum(dueNext);
   const avgVariable = await averageVariable(period);
-  // Without full past periods only everyday spending is projected; big one-off purchases are not assumed to repeat.
-  // Spending that does repeat every month belongs in recurring debits.
+  // Without full past periods only everyday spending is projected. Repeating monthly costs belong in recurring debits
   const variableNext = avgVariable ?? dailyPace * periodDays(next, next.start).total;
   const savingsNext = settings.salary_amount - fixedNext - variableNext;
 

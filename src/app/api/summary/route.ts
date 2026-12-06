@@ -1,18 +1,15 @@
 import { connection } from "next/server";
-import { safeEqual } from "@/lib/auth";
+import { bearerToken, safeEqual } from "@/lib/auth";
 import { getWishlist } from "@/lib/wishlist";
 import { getNeedsReview } from "@/lib/data";
 import { loadCalendar } from "@/lib/calendar";
 
-/**
- * Read-only money summary for the home screen widget (Scriptable).
- * Header: Authorization: Bearer <SUMMARY_TOKEN>, a read-only token separate from the one that records transactions.
- */
+// Summary for the Scriptable widget. SUMMARY_TOKEN can only read, unlike the ingest token
 export async function GET(request: Request) {
   await connection();
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = bearerToken(request);
   const expected = process.env.SUMMARY_TOKEN;
-  // Fail closed when the token is missing or too short to resist guessing.
+  // Fail closed when the token is missing or too short to resist guessing
   if (!expected || expected.length < 32 || !safeEqual(token, expected)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }

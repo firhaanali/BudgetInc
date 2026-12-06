@@ -14,7 +14,7 @@ const MIN_TRACKED = 15;
 const isSpending = (t: Tx) => t.type === "expense" && t.category !== INVESTMENT;
 const sum = (txs: Tx[]) => txs.reduce((s, t) => s + t.amount, 0);
 
-/** Spending patterns for one budget period, compared with the periods before it. */
+// One pay period compared with the periods before it
 export async function getInsights(offset: number, now = new Date()) {
   await syncScheduled(now);
   const period = shiftPeriod(periodOf(now), offset);
@@ -26,7 +26,7 @@ export async function getInsights(offset: number, now = new Date()) {
     periods.push({ period: p, txs: all.filter((t) => t.occurred_at >= p.start && t.occurred_at < p.end) });
   }
   const current = periods.at(-1)!;
-  // Comparing against a barely tracked period is misleading, so earlier periods need enough entries.
+  // Comparing against a barely tracked period is misleading, so earlier periods need enough entries
   const past = periods.slice(0, -1).filter((p) => p.txs.filter((t) => t.source !== "salary" && t.source !== "recurring").length >= MIN_TRACKED);
 
   const running = offset === 0;
@@ -46,7 +46,7 @@ export async function getInsights(offset: number, now = new Date()) {
       past.reduce((s, p) => s + daysBetween(p.period.start, p.period.end), 0)
     : null;
 
-  // Where the money of each category went; spellings of the same place are grouped together.
+  // Where each category's money went, with spellings of the same place grouped
   const places = new Map<string, Map<string, { name: string; amount: number; count: number }>>();
   for (const x of spending) {
     const byPlace = places.get(x.category) ?? new Map();
@@ -55,7 +55,7 @@ export async function getInsights(offset: number, now = new Date()) {
     const p = byPlace.get(key) ?? { name: key ? x.merchant! : "Tanpa tempat", amount: 0, count: 0 };
     p.amount += x.amount;
     p.count += 1;
-    // Prefer a properly capitalised spelling over a quickly typed lowercase one.
+    // Prefer a properly capitalised spelling over a quickly typed lowercase one
     if (key && p.name === p.name.toLowerCase() && x.merchant !== x.merchant!.toLowerCase()) p.name = x.merchant!;
     byPlace.set(key, p);
   }
@@ -78,7 +78,7 @@ export async function getInsights(offset: number, now = new Date()) {
     total,
     income: t.income,
     invested: t.invested,
-    // Money left from this period's income after spending and investing.
+    // Money left from this period's income after spending and investing
     left: t.income - total - t.invested,
     pastAverage,
     categories,

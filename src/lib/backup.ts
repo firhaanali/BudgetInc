@@ -5,7 +5,7 @@ import { sql } from "./db";
 const TABLES = ["settings", "accounts", "recurring", "transactions", "category_budgets", "wishlist", "merchant_rules"] as const;
 const KEEP = 8;
 
-/** Weekly JSON snapshot of all user data to the private Blob store; keeps the latest few. */
+// Weekly JSON snapshot of all data to the private Blob store. Only the latest few are kept
 export async function backupDatabase(now = new Date()) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
   const data: Record<string, unknown[]> = {};
@@ -29,7 +29,7 @@ export async function listBackups() {
     .map((b) => ({ pathname: b.pathname, size: b.size, uploadedAt: b.uploadedAt }));
 }
 
-/** Opens one backup for download; only names produced by `backupDatabase` are accepted. */
+// Only names made by backupDatabase are accepted
 export async function readBackup(pathname: string) {
   if (!NAME.test(pathname)) return null;
   return get(pathname, { access: "private", useCache: false });

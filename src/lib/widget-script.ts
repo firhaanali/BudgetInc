@@ -1,5 +1,5 @@
-// Source for the Scriptable home screen widget. The token is not embedded: the script asks for it
-// once when run inside Scriptable and keeps it in the iOS Keychain.
+// Source of the Scriptable widget. The token is not embedded, the script asks for it once
+// and keeps it in the iOS Keychain
 export function widgetScript(origin: string) {
   return `// BudgetInc widget for Scriptable
 const BASE = "${origin}";

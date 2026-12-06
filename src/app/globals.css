@@ -31,7 +31,7 @@
     --soft: #262622;
     --hero: #1c3a2c;
     --hero-deep: #142a20;
-    /* Selected segment sits above the track, so it must be lighter than it in dark mode too. */
+    /* The selected segment sits above the track, so it stays lighter in dark mode too */
     --seg: #3a3a34;
   }
 }
@@ -100,7 +100,7 @@ body {
   }
 }
 
-/* In-page continuation of the iOS launch image; sizes mirror /splash so the handoff is invisible. */
+/* Continues the iOS launch image in the page. Sizes mirror /splash so the handoff is invisible */
 .launch {
   position: fixed;
   inset: 0;

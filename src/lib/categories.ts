@@ -16,7 +16,7 @@ export const EXPENSE_CATEGORIES = [
 
 export const INCOME_CATEGORIES = ["Gaji", "Pemasukan Lain"] as const;
 
-/** Money set aside (mutual funds, stocks): not spending, but no longer free to spend. */
+// Mutual funds and stocks are not spending but are no longer free to spend
 export const INVESTMENT = "Investasi";
 export const TRANSFER = "Pindah Dana";
 
