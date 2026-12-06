@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "./db";
-import type { AccountBalance } from "./accounts";
+import { getAccountBalances, type AccountBalance } from "./accounts";
+import { formatDate, formatRp } from "./format";
 import { occurrences, type Recurring } from "./schedule";
 import { daysInMonth, wibDate, wibParts } from "./time";
 
@@ -94,4 +95,24 @@ export function creditDue(bills: Bill[], creditRecs: { r: Recurring; terms: Cred
     }
   }
   return total;
+}
+
+/**
+ * Message suffix for new entries charged to a credit account, e.g. ". Tagihan Shopee PayLater 31 Des jadi Rp2.270.335",
+ * so using PayLater shows right away what it adds up to.
+ */
+export async function creditNotice(created: { type: string; account: string | null; occurred_at: Date }[]) {
+  const charged = created.filter((t) => t.type === "expense" || t.type === "transfer");
+  const names = new Set(charged.map((t) => t.account));
+  const accounts = (await getAccountBalances()).filter((a) => a.kind === "credit" && a.due_day && names.has(a.name));
+  if (!accounts.length) return "";
+  const bills = await getBills(accounts);
+  return accounts
+    .map((a) => {
+      const t = charged.findLast((x) => x.account === a.name)!;
+      const due = dueDateFor(t.occurred_at, { due_day: a.due_day!, close_day: a.close_day });
+      const bill = bills.find((b) => b.account === a.name && b.due.getTime() === due.getTime());
+      return bill ? `. Tagihan ${a.name} ${formatDate(due)} jadi ${formatRp(bill.amount)}` : "";
+    })
+    .join("");
 }

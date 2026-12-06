@@ -14,6 +14,7 @@ import { checkBudgetAlerts } from "@/lib/reminders";
 import { getBudgetStatus } from "@/lib/budgets";
 import { learnMerchant } from "@/lib/merchants";
 import { backupDatabase } from "@/lib/backup";
+import { creditNotice } from "@/lib/credit";
 import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts";
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
@@ -65,7 +66,8 @@ export async function quickAdd(text: string, key?: string, typedAt?: number): Pr
       ? `. Tidak memotong saldo ${[...new Set(before.map((t) => t.account))].join(", ")} karena terjadi sebelum saldo diisi`
       : "";
     after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
-    return { ok: true, message: `Tercatat: ${list}${review}${warn}${past}` };
+    const credit = await creditNotice(r.created);
+    return { ok: true, message: `Tercatat: ${list}${review}${warn}${past}${credit}` };
   } catch (err) {
     console.error("quickAdd failed", err);
     return { retry: true, message: "AI sedang tidak bisa dihubungi. Coba lagi atau tambah manual." };
@@ -307,7 +309,8 @@ export async function scanReceipt(image: string, note: string): Promise<FormStat
     if (!t) return { message: "Total belanja tidak terbaca. Coba foto lebih dekat dan terang" };
     after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
     const review = t.needs_review ? ". Lengkapi detailnya di bagian Perlu dilengkapi" : "";
-    return { ok: true, message: `Tercatat dari struk: ${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}${review}` };
+    const credit = await creditNotice(r.created);
+    return { ok: true, message: `Tercatat dari struk: ${t.note ?? t.category} Rp${t.amount.toLocaleString("id-ID")}${review}${credit}` };
   } catch (err) {
     console.error("scanReceipt failed", err);
     return { message: "AI sedang tidak bisa dihubungi. Coba lagi" };

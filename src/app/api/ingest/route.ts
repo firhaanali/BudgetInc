@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { ingest } from "@/lib/ingest";
 import { checkBudgetAlerts } from "@/lib/reminders";
 import { safeEqual } from "@/lib/auth";
+import { creditNotice } from "@/lib/credit";
 
 /**
  * Called by iOS Shortcuts.
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
   try {
     const result = await ingest(input, isEmail ? "email" : "ai");
     after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
-    return Response.json({ ...result, message: summarize(result) });
+    const message = summarize(result) + (result.created.length ? await creditNotice(result.created) : "");
+    return Response.json({ ...result, message });
   } catch (err) {
     console.error("ingest failed", err);
     return Response.json({ error: "Gagal memproses, coba lagi" }, { status: 502 });
