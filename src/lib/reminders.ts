@@ -90,6 +90,8 @@ export async function sendDailyReminders(now = new Date()) {
     }
   }
 
+  if (wibParts(now).weekday === 0) await remindOpenDebts(now);
+
   const review = await getNeedsReview();
   if (review.length > 0) {
     await notifyOnce(`review:${today}`, {
@@ -113,5 +115,38 @@ export async function sendEveningReminder(now = new Date()) {
     title: "Belum ada catatan hari ini",
     body: "Ada pengeluaran hari ini? Catat sekarang selagi ingat",
     url: "/",
+  });
+}
+
+/** Money still owed between the user and friends, with the date each debt was last opened. */
+export async function getOpenDebts() {
+  const rows = await sql<{ name: string; kind: "owe" | "owed"; amount: number; account: string; to_account: string | null; occurred_at: Date }[]>`
+    select a.name, a.kind, t.amount, t.account, t.to_account, t.occurred_at
+    from accounts a join transactions t on t.account = a.name or t.to_account = a.name
+    where a.kind in ('owe', 'owed')
+    order by t.occurred_at, t.id`;
+  const open = new Map<string, { kind: "owe" | "owed"; balance: number; since: Date }>();
+  for (const r of rows) {
+    const d = open.get(r.name) ?? { kind: r.kind, balance: 0, since: r.occurred_at };
+    if (d.balance === 0) d.since = r.occurred_at;
+    d.balance += r.to_account === r.name ? Number(r.amount) : -Number(r.amount);
+    open.set(r.name, d);
+  }
+  return [...open.entries()]
+    .filter(([, d]) => d.balance !== 0)
+    .map(([name, d]) => ({ name: name.replace(/^(piutang|utang)\s+/i, ""), kind: d.kind, amount: Math.abs(d.balance), since: d.since }));
+}
+
+async function remindOpenDebts(now: Date) {
+  const debts = await getOpenDebts();
+  if (!debts.length) return;
+  const line = (k: "owe" | "owed") =>
+    debts.filter((d) => d.kind === k).map((d) => `${d.name} ${formatRp(d.amount)} (sejak ${formatDate(d.since)})`).join(", ");
+  const owed = line("owed");
+  const owe = line("owe");
+  await notifyOnce(`debts:${dateKey(now)}`, {
+    title: owed ? "Teman yang belum bayar" : "Utang yang belum dibayar",
+    body: [owed && `Belum bayar: ${owed}`, owe && `Utang Anda: ${owe}`].filter(Boolean).join(". "),
+    url: "/rencana",
   });
 }
