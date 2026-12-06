@@ -14,10 +14,11 @@ export const EXPENSE_CATEGORIES = [
   "Lainnya",
 ] as const;
 
-export const INCOME_CATEGORIES = ["Gaji", "Pemasukan Lain"] as const;
+export const INCOME_CATEGORIES = ["Gaji", "Pencairan Investasi", "Pemasukan Lain"] as const;
 
 // Mutual funds and stocks are not spending but are no longer free to spend
 export const INVESTMENT = "Investasi";
+export const INVESTMENT_RETURN = "Pencairan Investasi";
 export const TRANSFER = "Pindah Dana";
 
 export type TxType = "expense" | "income" | "transfer";

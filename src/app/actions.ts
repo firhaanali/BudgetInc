@@ -220,6 +220,17 @@ export async function addWish(_: FormState, form: FormData): Promise<FormState> 
   return { ok: true, message: `${name} ditambahkan` };
 }
 
+export async function saveInvestment(_: FormState, form: FormData): Promise<FormState> {
+  await requireSession();
+  const value = str(form, "value");
+  const target = rupiah(str(form, "target"));
+  if (value) await sql`insert into investment_values (value) values (${rupiah(value)})`;
+  // An empty target removes it
+  await sql`update settings set investment_target = ${target || null} where id = 1`;
+  revalidatePath("/rencana");
+  return { ok: true, message: "Tersimpan" };
+}
+
 export async function markWishBought(form: FormData) {
   await requireSession();
   await sql`update wishlist set bought_at = now() where id = ${Number(form.get("id"))}`;

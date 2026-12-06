@@ -11,7 +11,7 @@ if (!file || flag !== "--yes") {
 
 const { data } = JSON.parse(fs.readFileSync(file, "utf8"));
 // Parent tables first so foreign keys hold
-const ORDER = ["settings", "accounts", "recurring", "transactions", "category_budgets", "wishlist", "merchant_rules"];
+const ORDER = ["settings", "accounts", "recurring", "transactions", "category_budgets", "wishlist", "merchant_rules", "investment_values"];
 const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
 
 await sql.begin(async (tx) => {
@@ -26,7 +26,7 @@ await sql.begin(async (tx) => {
     console.log(`${table}: ${rows.length}`);
   }
   // Keep serial ids ahead of the restored rows
-  for (const table of ["accounts", "recurring", "transactions", "wishlist"]) {
+  for (const table of ["accounts", "recurring", "transactions", "wishlist", "investment_values"]) {
     await tx.unsafe(`select setval(pg_get_serial_sequence('${table}', 'id'), coalesce((select max(id) from ${table}), 0) + 1, false)`);
   }
 });

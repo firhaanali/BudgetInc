@@ -27,6 +27,7 @@ Return ONLY JSON: {"transactions":[{"type","amount","category","merchant","note"
   Hints: food/drinks/coffee/restaurants -> "Makan & Minum"; fuel/bensin/parking/tol/ojek/Gojek/Grab rides -> "Transportasi";
   kos/rent -> "Tempat Tinggal"; electricity/water/internet/pulsa -> "Tagihan"; streaming/apps and online services billed by usage (OpenRouter, Neon, Vercel, Claude, OpenAI, cloud/API/hosting) -> "Langganan";
   reksadana/saham/Bibit/Ajaib/Bareksa/Stockbit -> "Investasi".
+  Selling or withdrawing mutual funds or stocks back to the user's account ("jual reksadana", "cairkan Bibit") is "income" with category "Pencairan Investasi".
 - merchant: where the money went or came from (shop, place, payee, sender) only if stated, else null. Never guess. Null for transfer.
 - note: short Indonesian description of what it was for (max 6 words), e.g. "Makan siang", "Isi bensin", "Top up OVO".
 - account: the user's account the money left (expense, transfer) or entered (income). The user's accounts and their salary

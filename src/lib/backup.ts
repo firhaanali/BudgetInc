@@ -2,7 +2,7 @@ import "server-only";
 import { del, get, list, put } from "@vercel/blob";
 import { sql } from "./db";
 
-const TABLES = ["settings", "accounts", "recurring", "transactions", "category_budgets", "wishlist", "merchant_rules"] as const;
+const TABLES = ["settings", "accounts", "recurring", "transactions", "category_budgets", "wishlist", "merchant_rules", "investment_values"] as const;
 const KEEP = 8;
 
 // Weekly JSON snapshot of all data to the private Blob store. Only the latest few are kept

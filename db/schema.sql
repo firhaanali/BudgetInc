@@ -106,3 +106,11 @@ alter table settings add column if not exists salary_account text;
 
 -- Day a credit statement closes. Null means it follows the calendar month
 alter table accounts add column if not exists close_day int check (close_day between 1 and 31);
+
+-- Value of all investments as shown in the investment app, entered by the user from time to time
+create table if not exists investment_values (
+  id serial primary key,
+  value bigint not null check (value >= 0),
+  recorded_at timestamptz not null default now()
+);
+alter table settings add column if not exists investment_target bigint check (investment_target > 0);

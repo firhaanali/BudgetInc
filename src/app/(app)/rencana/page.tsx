@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requirePageSession } from "@/lib/session";
 import { getWishlist, type Verdict } from "@/lib/wishlist";
-import { formatDate, formatMonth, formatRp } from "@/lib/format";
+import { getInvestment } from "@/lib/investment";
+import { InvestmentForm } from "@/components/investment-form";
+import { formatDate, formatMonth, formatPercent, formatRp } from "@/lib/format";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
 import { WishForm } from "@/components/wish-form";
 import { Debts } from "@/components/debts";
@@ -22,7 +24,7 @@ export default function RencanaPage() {
 
 async function Content() {
   await requirePageSession();
-  const w = await getWishlist();
+  const [w, inv] = await Promise.all([getWishlist(), getInvestment()]);
 
   return (
     <div className="space-y-6">
@@ -92,6 +94,10 @@ async function Content() {
           </p>
         </div>
       </details>
+
+      <Section title="Investasi">
+        <Investment inv={inv} />
+      </Section>
 
       <Section title="Utang & piutang">
         <Debts debts={w.debts} cash={w.cashAccounts} />
@@ -192,6 +198,61 @@ function Calc({ rows, total }: { rows: Row[]; total: [string, number] }) {
         <span>{total[0]}</span>
         <Money value={total[1]} className={`shrink-0 ${total[1] < 0 ? "text-expense" : ""}`} />
       </div>
+    </div>
+  );
+}
+
+function Investment({ inv }: { inv: Awaited<ReturnType<typeof getInvestment>> }) {
+  const empty = inv.capital === 0 && !inv.valueAt && !inv.target;
+  const tone = inv.gain > 0 ? "text-income" : inv.gain < 0 ? "text-expense" : "text-muted";
+  return (
+    <div className="card space-y-4">
+      {empty ? (
+        <p className="text-sm text-muted">
+          Catat pembelian seperti biasa, misalnya &ldquo;beli reksadana 500rb dari payroll&rdquo;. Modalnya terhitung otomatis
+        </p>
+      ) : (
+        <>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs text-muted">Nilai sekarang</p>
+              <Money value={inv.value} className="mt-0.5 block text-2xl font-semibold" />
+            </div>
+            {inv.valueAt && (
+              <p className={`pb-1 text-sm tabular-nums ${tone}`}>
+                {inv.gain > 0 ? "+" : ""}
+                {formatRp(inv.gain)} · {formatPercent(inv.gainRate)}
+              </p>
+            )}
+          </div>
+          {inv.target && (
+            <div>
+              <div className="h-1.5 rounded-full bg-soft">
+                <div className="h-1.5 rounded-full bg-accent" style={{ width: `${inv.progress! * 100}%` }} />
+              </div>
+              <p className="mt-1.5 text-xs text-muted tabular-nums">
+                {Math.floor(inv.progress! * 100)}% dari target {formatRp(inv.target)} · kurang {formatRp(Math.max(0, inv.target - inv.value))}
+              </p>
+            </div>
+          )}
+          <div className="space-y-1.5 border-t border-line pt-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">Modal</span>
+              <Money value={inv.capital} />
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted">Nilai terakhir diisi</span>
+              <span>{inv.valueAt ? formatDate(inv.valueAt) : "belum"}</span>
+            </div>
+          </div>
+        </>
+      )}
+      <details className="border-t border-line pt-3">
+        <summary className="cursor-pointer list-none text-sm text-accent">{empty ? "Atur target" : "Perbarui nilai atau target"}</summary>
+        <div className="pt-3">
+          <InvestmentForm target={inv.target} />
+        </div>
+      </details>
     </div>
   );
 }
