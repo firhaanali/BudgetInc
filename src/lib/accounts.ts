@@ -36,6 +36,7 @@ export type AccountBalance = {
   balance: number | null;
   kind: "cash" | "credit" | "owe" | "owed";
   due_day: number | null;
+  close_day: number | null;
   balance_at: Date | null;
   opening_balance: number;
 };
@@ -46,7 +47,7 @@ export type AccountBalance = {
  */
 export async function getAccountBalances(): Promise<AccountBalance[]> {
   return sql<AccountBalance[]>`
-    select a.name, a.kind, a.due_day, a.balance_at, a.opening_balance,
+    select a.name, a.kind, a.due_day, a.close_day, a.balance_at, a.opening_balance,
       case when a.balance_at is null then null else a.opening_balance + coalesce(sum(
         case
           when t.type = 'income' and t.account = a.name then t.amount

@@ -187,11 +187,17 @@ export async function setAccountBalance(_: FormState, form: FormData): Promise<F
   const credit = str(form, "kind") === "credit";
   const dueDay = Number(str(form, "due_day"));
   if (credit && !(dueDay >= 1 && dueDay <= 31)) return { message: "Isi tanggal jatuh tempo 1–31" };
+  const closeRaw = str(form, "close_day");
+  const closeDay = closeRaw ? Number(closeRaw) : null;
+  if (credit && closeDay !== null && !(Number.isInteger(closeDay) && closeDay >= 1 && closeDay <= 31)) {
+    return { message: "Tanggal tutup tagihan 1–31, atau kosongkan" };
+  }
   // A credit account stores what is owed as a negative balance.
   const balance = credit ? -rupiah(raw) : rupiah(raw) * (raw.trim().startsWith("-") ? -1 : 1);
   await sql`
     update accounts
-    set opening_balance = ${balance}, balance_at = now(), kind = ${credit ? "credit" : "cash"}, due_day = ${credit ? dueDay : null}
+    set opening_balance = ${balance}, balance_at = now(), kind = ${credit ? "credit" : "cash"}, due_day = ${credit ? dueDay : null},
+        close_day = ${credit ? closeDay : null}
     where name = ${str(form, "name")}`;
   revalidatePath("/", "layout");
   return { ok: true, message: "Tersimpan" };

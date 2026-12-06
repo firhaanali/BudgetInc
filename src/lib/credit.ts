@@ -4,13 +4,29 @@ import type { AccountBalance } from "./accounts";
 import { occurrences, type Recurring } from "./schedule";
 import { daysInMonth, wibDate, wibParts } from "./time";
 
-/** A credit/PayLater statement model: what is used in month M is paid on the due day of month M+1. */
-export function dueDateFor(usedAt: Date, dueDay: number) {
-  const { year, month } = wibParts(usedAt);
-  const d = new Date(Date.UTC(year, month + 1, 1));
+export type CreditTerms = { due_day: number; close_day: number | null };
+
+/**
+ * When a credit/PayLater purchase must be paid. A statement covers use up to its closing day
+ * (end of month when none is set) and is due on the due day after that closing.
+ * Shopee PayLater (closes 20th, due 31st): 21 Nov–20 Dec is due 31 Dec.
+ */
+export function dueDateFor(usedAt: Date, { due_day, close_day }: CreditTerms) {
+  const { year, month, day } = wibParts(usedAt);
+  const close = close_day ?? 31;
+  let statement = month + (day > Math.min(close, daysInMonth(year, month)) ? 1 : 0);
+  if (due_day <= close) statement += 1;
+  const d = new Date(Date.UTC(year, statement, 1));
   const y = d.getUTCFullYear();
   const m = d.getUTCMonth();
-  return wibDate(y, m, Math.min(dueDay, daysInMonth(y, m)), 12);
+  return wibDate(y, m, Math.min(due_day, daysInMonth(y, m)), 12);
+}
+
+/** Credit terms per credit account name. */
+export function creditTerms(accounts: AccountBalance[]) {
+  return new Map(
+    accounts.flatMap((a) => (a.kind === "credit" && a.due_day ? [[a.name, { due_day: a.due_day, close_day: a.close_day }] as const] : [])),
+  );
 }
 
 export type Bill = { account: string; amount: number; due: Date };
@@ -26,7 +42,7 @@ export function billsFromHistory(a: AccountBalance, txs: CreditTx[]): Bill[] {
   // Debt is positive here. The entered balance belongs to the month it was entered.
   const months: { due: Date; amount: number }[] = [];
   const add = (at: Date, amount: number) => {
-    const due = dueDateFor(at, a.due_day!);
+    const due = dueDateFor(at, { due_day: a.due_day!, close_day: a.close_day });
     const last = months.at(-1);
     if (last && last.due.getTime() === due.getTime()) last.amount += amount;
     else months.push({ due, amount });
@@ -64,16 +80,16 @@ export async function getBills(accounts: AccountBalance[]): Promise<Bill[]> {
 }
 
 /** Cash needed in [from, to) for credit accounts: open bills plus future recurring charges billed in that window. */
-export function creditDue(bills: Bill[], creditRecs: { r: Recurring; dueDay: number }[], now: Date, from: Date, to: Date) {
+export function creditDue(bills: Bill[], creditRecs: { r: Recurring; terms: CreditTerms }[], now: Date, from: Date, to: Date) {
   let total = 0;
   for (const b of bills) {
     // An overdue bill is still owed, so count it in the window that contains now.
     const due = b.due < now ? now : b.due;
     if (due >= from && due < to) total += b.amount;
   }
-  for (const { r, dueDay } of creditRecs) {
+  for (const { r, terms } of creditRecs) {
     for (const at of occurrences(r, now, to)) {
-      const due = dueDateFor(at, dueDay);
+      const due = dueDateFor(at, terms);
       if (due >= from && due < to) total += r.amount;
     }
   }

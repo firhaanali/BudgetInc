@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "./db";
 import { INVESTMENT } from "./categories";
 import { getAccountBalances } from "./accounts";
-import { creditDue, getBills } from "./credit";
+import { creditDue, creditTerms, getBills } from "./credit";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
 import { periodOf, shiftPeriod, type Period, periodDays } from "./time";
 
@@ -131,9 +131,9 @@ export async function getDashboard(now = new Date()) {
     getAccountBalances(),
   ]);
   // Debits charged to a credit account cost cash only when that bill is due.
-  const dueDays = new Map(accounts.filter((a) => a.kind === "credit" && a.due_day).map((a) => [a.name, a.due_day!]));
-  const recs = allRecs.filter((r) => !dueDays.has(r.account));
-  const creditRecs = allRecs.filter((r) => dueDays.has(r.account)).map((r) => ({ r, dueDay: dueDays.get(r.account)! }));
+  const terms = creditTerms(accounts);
+  const recs = allRecs.filter((r) => !terms.has(r.account));
+  const creditRecs = allRecs.filter((r) => terms.has(r.account)).map((r) => ({ r, terms: terms.get(r.account)! }));
   const bills = await getBills(accounts);
   const t = totals(txs);
 

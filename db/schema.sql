@@ -102,3 +102,6 @@ alter table accounts drop constraint if exists accounts_kind_check;
 alter table accounts add constraint accounts_kind_check check (kind in ('cash', 'credit', 'owe', 'owed') and (due_day is null or due_day between 1 and 31));
 
 alter table settings add column if not exists reconciled_at timestamptz;
+
+-- Day a credit statement closes (e.g. Shopee PayLater: 21st–20th). Null = calendar month.
+alter table accounts add column if not exists close_day int check (close_day between 1 and 31);

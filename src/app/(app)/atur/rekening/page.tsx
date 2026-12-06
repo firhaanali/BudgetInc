@@ -21,9 +21,9 @@ async function Content() {
   return (
     <div className="space-y-3">
       <AccountsEditor
-        accounts={balances.flatMap(({ name, balance, kind, due_day }) =>
+        accounts={balances.flatMap(({ name, balance, kind, due_day, close_day }) =>
           // Friend debts are managed under Rencana, not as bank accounts.
-          kind === "cash" || kind === "credit" ? [{ name, balance, kind, due_day }] : [],
+          kind === "cash" || kind === "credit" ? [{ name, balance, kind, due_day, close_day }] : [],
         )}
       />
       <p className="px-1 text-xs text-muted">Isi saldo sekali, selanjutnya bergerak otomatis dari transaksi</p>

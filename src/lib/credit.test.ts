@@ -8,6 +8,7 @@ const paylater: AccountBalance = {
   name: "Shopee PayLater",
   kind: "credit",
   due_day: 31,
+  close_day: null,
   balance: null,
   opening_balance: -2_094_835,
   balance_at: wibDate(2026, 10, 29, 18, 16),
@@ -29,11 +30,26 @@ const claude: Recurring = {
 
 describe("dueDateFor", () => {
   it("bills this month's use on the due day of next month", () => {
-    expect(dueDateFor(wibDate(2026, 10, 29), 31)).toEqual(wibDate(2026, 11, 31, 12));
+    expect(dueDateFor(wibDate(2026, 10, 29), { due_day: 31, close_day: null })).toEqual(wibDate(2026, 11, 31, 12));
   });
 
   it("clamps the due day to short months", () => {
-    expect(dueDateFor(wibDate(2027, 0, 15), 31)).toEqual(wibDate(2027, 1, 28, 12));
+    expect(dueDateFor(wibDate(2027, 0, 15), { due_day: 31, close_day: null })).toEqual(wibDate(2027, 1, 28, 12));
+  });
+
+  const shopee = { due_day: 31, close_day: 20 };
+  it("bills use up to the closing day on the same month's due day", () => {
+    expect(dueDateFor(wibDate(2026, 11, 2), shopee)).toEqual(wibDate(2026, 11, 31, 12));
+    expect(dueDateFor(wibDate(2026, 11, 20, 23), shopee)).toEqual(wibDate(2026, 11, 31, 12));
+    expect(dueDateFor(wibDate(2026, 10, 29), shopee)).toEqual(wibDate(2026, 11, 31, 12));
+  });
+
+  it("moves use after the closing day to the next statement", () => {
+    expect(dueDateFor(wibDate(2026, 11, 21), shopee)).toEqual(wibDate(2027, 0, 31, 12));
+  });
+
+  it("puts the due date in the month after closing when it comes before the closing day", () => {
+    expect(dueDateFor(wibDate(2026, 11, 10), { due_day: 5, close_day: 25 })).toEqual(wibDate(2027, 0, 5, 12));
   });
 });
 
@@ -63,7 +79,7 @@ describe("billsFromHistory", () => {
 describe("creditDue", () => {
   const now = wibDate(2026, 10, 29, 20);
   const bills = billsFromHistory(paylater, []);
-  const recs = [{ r: claude, dueDay: 31 }];
+  const recs = [{ r: claude, terms: { due_day: 31, close_day: null } }];
 
   it("does not count a bill due after payday in the current period", () => {
     expect(creditDue(bills, recs, now, now, wibDate(2026, 11, 23, 2))).toBe(0);

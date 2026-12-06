@@ -1,7 +1,7 @@
 import "server-only";
 import { getDashboard } from "./data";
 import { getRecurring, occurrences } from "./schedule";
-import { dueDateFor } from "./credit";
+import { creditTerms, dueDateFor } from "./credit";
 import { paydaysAfter, simulate, type MoneyEvent } from "./runway";
 import { wibDay } from "./time";
 
@@ -17,13 +17,13 @@ export async function getRunway(now = new Date()) {
   if (cash.length === 0) return null;
   const money = cash.reduce((s, a) => s + a.balance!, 0);
   const horizon = new Date(now.getTime() + HORIZON_DAYS * 24 * 3600_000);
-  const dueDays = new Map(d.accounts.filter((a) => a.kind === "credit" && a.due_day).map((a) => [a.name, a.due_day!]));
+  const terms = creditTerms(d.accounts);
 
   const debits: MoneyEvent[] = [];
   for (const r of recs) {
-    const dueDay = dueDays.get(r.account);
+    const t = terms.get(r.account);
     for (const at of occurrences(r, now, horizon)) {
-      debits.push({ at: dueDay ? dueDateFor(at, dueDay) : at, amount: -r.amount });
+      debits.push({ at: t ? dueDateFor(at, t) : at, amount: -r.amount });
     }
   }
   for (const b of d.bills) debits.push({ at: b.due, amount: -b.amount });

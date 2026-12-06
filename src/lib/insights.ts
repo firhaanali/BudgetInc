@@ -2,6 +2,7 @@ import "server-only";
 import { getTransactions, totals, type Tx } from "./data";
 import { syncScheduled } from "./schedule";
 import { INVESTMENT } from "./categories";
+import { merchantKey } from "./merchant-key";
 import { daysBetween, periodOf, shiftPeriod, wibParts, type Period, periodDays } from "./time";
 
 const FOOD = "Makan & Minum";
@@ -45,9 +46,22 @@ export async function getInsights(offset: number, now = new Date()) {
       past.reduce((s, p) => s + daysBetween(p.period.start, p.period.end), 0)
     : null;
 
-  const merchants = new Map<string, number>();
-  for (const x of spending) if (x.merchant) merchants.set(x.merchant, (merchants.get(x.merchant) ?? 0) + x.amount);
-  const topMerchants = [...merchants.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, amount]) => ({ name, amount }));
+  // Where the money of each category went; spellings of the same place are grouped together.
+  const places = new Map<string, Map<string, { name: string; amount: number; count: number }>>();
+  for (const x of spending) {
+    const byPlace = places.get(x.category) ?? new Map();
+    places.set(x.category, byPlace);
+    const key = merchantKey(x.merchant) ?? "";
+    const p = byPlace.get(key) ?? { name: key ? x.merchant! : "Tanpa tempat", amount: 0, count: 0 };
+    p.amount += x.amount;
+    p.count += 1;
+    // Prefer a properly capitalised spelling over a quickly typed lowercase one.
+    if (key && p.name === p.name.toLowerCase() && x.merchant !== x.merchant!.toLowerCase()) p.name = x.merchant!;
+    byPlace.set(key, p);
+  }
+  const placesByCategory = Object.fromEntries(
+    [...places].map(([category, byPlace]) => [category, [...byPlace.values()].sort((a, b) => b.amount - a.amount)]),
+  );
 
   const byWeekday = Array<number>(7).fill(0);
   for (const x of spending) if (!FIXED.has(x.category)) byWeekday[wibParts(x.occurred_at).weekday] += x.amount;
@@ -77,7 +91,7 @@ export async function getInsights(offset: number, now = new Date()) {
       projected: running ? (foodTotal / days) * totalDays : null,
       pastPerDay: pastFoodPerDay,
     },
-    topMerchants,
+    placesByCategory,
     peakDay: days >= 7 && byWeekday[peakDay] > 0 ? { name: WEEKDAYS[peakDay], amount: byWeekday[peakDay] } : null,
     biggest: [...spending].filter((x) => x.source !== "recurring").sort((a, b) => b.amount - a.amount).slice(0, 3),
     trend: periods.map((p) => ({

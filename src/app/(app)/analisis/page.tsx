@@ -17,6 +17,7 @@ export default function AnalisisPage({ searchParams }: PageProps<"/analisis">) {
   );
 }
 
+const PLACES_SHOWN = 8;
 const pct = (a: number, b: number) => Math.round(((a - b) / b) * 100);
 
 async function Content({ searchParams }: { searchParams: PageProps<"/analisis">["searchParams"] }) {
@@ -44,6 +45,17 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
   const series = d.trend.map((p) => ({ start: p.start, amount: p.categories.find((c) => c.name === selected)?.amount ?? 0 }));
   const max = Math.max(1, ...series.map((s) => s.amount));
   const maxCat = d.categories[0]?.amount ?? 1;
+  const places = (selected && d.placesByCategory[selected]) || [];
+  // Transactions of the selected category in the same pay period, optionally narrowed to one place.
+  const txHref = (place?: string) => {
+    const q = new URLSearchParams({ cat: selected ?? "" });
+    if (offset) q.set("p", String(offset));
+    if (place) {
+      q.set("q", place);
+      q.set("all", "0");
+    }
+    return `/transactions?${q}`;
+  };
 
   const top = d.categories[0];
   const notes: string[] = [];
@@ -170,15 +182,25 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
         </Section>
       )}
 
-      {d.topMerchants.length > 0 && (
-        <Section title="Per tempat">
+      {selected && places.length > 0 && (
+        <Section title={`Tempat ${selected}`}>
           <div className="card divide-y divide-line py-0">
-            {d.topMerchants.map((m) => (
-              <div key={m.name} className="flex h-12 items-center justify-between gap-3 text-sm">
-                <span className="truncate">{m.name}</span>
+            {places.slice(0, PLACES_SHOWN).map((m) => (
+              <Link key={m.name} href={txHref(m.name === "Tanpa tempat" ? undefined : m.name)} className="flex h-12 items-center justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate">
+                  {m.name}
+                  {m.count > 1 && <span className="text-muted"> · {m.count}×</span>}
+                </span>
                 <Money value={m.amount} className="shrink-0" />
-              </div>
+              </Link>
             ))}
+            <Link href={txHref()} className="flex h-12 items-center justify-between text-sm text-accent">
+              <span>
+                Semua transaksi {selected}
+                {places.length > PLACES_SHOWN && ` (${places.length} tempat)`}
+              </span>
+              <Icon name="chevron" className="h-4 w-4" />
+            </Link>
           </div>
         </Section>
       )}

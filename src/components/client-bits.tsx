@@ -90,7 +90,7 @@ export function SalaryForm({ salary }: { salary: number }) {
   );
 }
 
-type AccountValues = { name: string; balance: number | null; kind: "cash" | "credit"; due_day: number | null };
+type AccountValues = { name: string; balance: number | null; kind: "cash" | "credit"; due_day: number | null; close_day: number | null };
 
 export function AccountsEditor({ accounts }: { accounts: AccountValues[] }) {
   const [state, action, pending] = useActionState(addAccount, undefined);
@@ -108,7 +108,7 @@ export function AccountsEditor({ accounts }: { accounts: AccountValues[] }) {
   );
 }
 
-function AccountRow({ name, balance, kind, due_day }: AccountValues) {
+function AccountRow({ name, balance, kind, due_day, close_day }: AccountValues) {
   const [state, action, pending] = useActionState(setAccountBalance, undefined);
   const [credit, setCredit] = useState(kind === "credit");
   const fmt = (n: number) => (n < 0 ? "−" : "") + "Rp " + Math.abs(n).toLocaleString("id-ID");
@@ -151,11 +151,24 @@ function AccountRow({ name, balance, kind, due_day }: AccountValues) {
               defaultValue={balance === null ? "" : credit ? (owed ?? 0).toLocaleString("id-ID") : balance.toLocaleString("id-ID")}
               key={String(credit)}
             />
-            {credit && (
-              <input name="due_day" type="number" min={1} max={31} aria-label="Tanggal jatuh tempo" className="field w-24 shrink-0" placeholder="Tgl" defaultValue={due_day ?? ""} />
-            )}
           </div>
-          {credit && <p className="text-xs text-muted">Pemakaian bulan ini dibayar di tanggal jatuh tempo bulan depan</p>}
+          {credit && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="relative">
+                <span className="label">Jatuh tempo tgl</span>
+                <input name="due_day" type="number" min={1} max={31} className="field tabular-nums" placeholder="31" defaultValue={due_day ?? ""} />
+              </label>
+              <label className="relative">
+                <span className="label">Tutup tagihan tgl</span>
+                <input name="close_day" type="number" min={1} max={31} className="field tabular-nums" placeholder="Akhir bulan" defaultValue={close_day ?? ""} />
+              </label>
+            </div>
+          )}
+          {credit && (
+            <p className="text-xs text-muted">
+              Pemakaian sampai tanggal tutup masuk tagihan berikutnya. Shopee PayLater: tutup 20, jatuh tempo 31. Kosongkan tutup kalau dihitung per bulan kalender
+            </p>
+          )}
           <button className="btn-sm w-full" disabled={pending}>{state?.ok && !pending ? "Tersimpan" : "Simpan"}</button>
         </form>
         {state?.message && !state.ok && <p className="text-sm text-expense">{state.message}</p>}
