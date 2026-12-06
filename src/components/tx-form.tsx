@@ -39,6 +39,8 @@ export function TxForm({ initial, accounts, today, paydays }: { initial: Initial
   const [category, setCategory] = useState(initial.category && categories.includes(initial.category) ? initial.category : categories[0]);
   // Keep accounts that were deleted later so editing an old transaction does not drop them
   const options = [...new Set([...accounts, initial.account, initial.to_account].filter((a): a is string => Boolean(a)))];
+  // Money a friend owes only moves through transfers, so it is no account to pay or receive with
+  const payWith = type === "transfer" ? options : options.filter((a) => !/^piutang\b/i.test(a) || a === initial.account);
 
   const pickType = (t: TxType) => {
     setType(t);
@@ -106,7 +108,7 @@ export function TxForm({ initial, accounts, today, paydays }: { initial: Initial
           )}
         </div>
 
-        <AccountPicker name="account" label={type === "income" ? "Masuk ke" : type === "transfer" ? "Dari" : "Pakai"} options={options} initial={initial.account} />
+        <AccountPicker name="account" label={type === "income" ? "Masuk ke" : type === "transfer" ? "Dari" : "Pakai"} options={payWith} initial={initial.account} />
         {type === "transfer" && <AccountPicker name="to_account" label="Ke" options={options} initial={initial.to_account} />}
 
         <DateTimePicker name="occurred_at" value={initial.occurred_at} today={today} paydays={paydays} />

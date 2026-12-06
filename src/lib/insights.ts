@@ -36,7 +36,8 @@ export async function getInsights(offset: number, now = new Date()) {
   const t = totals(current.txs);
   const spending = current.txs.filter(isSpending);
   const total = sum(spending);
-  const categories = t.categories.map((c) => ({ ...c, share: total ? c.amount / total : 0 }));
+  const percents = wholePercents(t.categories.map((c) => c.amount));
+  const categories = t.categories.map((c, i) => ({ ...c, share: total ? c.amount / total : 0, percent: percents[i] }));
   const variableTop = categories.find((c) => !FIXED.has(c.name));
 
   const food = spending.filter((x) => x.category === FOOD);
@@ -99,4 +100,16 @@ export async function getInsights(offset: number, now = new Date()) {
       categories: totals(p.txs).categories,
     })),
   };
+}
+
+// Rounds shares so they add up to exactly 100, giving leftover points to the largest remainders
+export function wholePercents(amounts: number[]) {
+  const total = amounts.reduce((a, b) => a + b, 0);
+  if (!total) return amounts.map(() => 0);
+  const raw = amounts.map((a) => (a / total) * 100);
+  const out = raw.map(Math.floor);
+  const order = raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0]);
+  const missing = 100 - out.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < missing; k++) out[order[k][1]]++;
+  return out;
 }

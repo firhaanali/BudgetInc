@@ -134,7 +134,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
       {d.total > 0 && (
         <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
           {top && (
-            <Tile icon={top.name} label="Terbanyak" value={top.name} sub={`${Math.round(top.share * 100)}% · ${formatRp(top.amount)}`} />
+            <Tile icon={top.name} label="Terbanyak" value={top.name} sub={`${top.percent}% · ${formatRp(top.amount)}`} />
           )}
           {d.food.count > 0 && (
             <Tile icon="Makan & Minum" label="Makan per hari" value={formatRp(d.food.perDay)} sub={`${d.food.count}× · ${formatRp(d.food.perMeal)}/beli`} />
@@ -169,7 +169,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/analisis">[
                   <Link href={href(offset, c.name)} scroll={false} className="block py-2 text-sm">
                     <div className="flex justify-between gap-3">
                       <span className={c.name === selected ? "font-medium" : ""}>{c.name}</span>
-                      <span className="text-muted tabular-nums">{Math.round(c.share * 100)}% · {formatRp(c.amount)}</span>
+                      <span className="text-muted tabular-nums">{c.percent || "<1"}% · {formatRp(c.amount)}</span>
                     </div>
                     <div className="mt-1.5 h-1 rounded-full bg-soft">
                       <div className={`h-1 rounded-full ${c.name === selected ? "bg-accent" : "bg-ink/30"}`} style={{ width: `${(c.amount / maxCat) * 100}%` }} />
