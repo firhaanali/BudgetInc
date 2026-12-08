@@ -40,14 +40,26 @@ function DebtRow({ debt, cash }: { debt: Debt; cash: string[] }) {
         </span>
         <span className={`shrink-0 text-[15px] tabular-nums ${owe ? "text-expense" : "text-income"}`}>{formatRp(debt.amount)}</span>
       </summary>
-      <form action={action} className="flex gap-2 pt-3 pl-12">
+      <form action={action} className="space-y-2 pt-3 pl-12">
         <input type="hidden" name="name" value={debt.name} />
-        <select name="account" aria-label={owe ? "Bayar dari" : "Masuk ke"} className="field h-9 flex-1 text-sm" defaultValue={cash[0]}>
-          {cash.map((a) => <option key={a}>{a}</option>)}
-        </select>
-        <button className="btn-sm shrink-0" disabled={pending}>{owe ? "Sudah dibayar" : "Sudah diterima"}</button>
+        <div className="flex gap-2">
+          <input
+            key={debt.amount}
+            name="amount"
+            aria-label={owe ? "Nominal dibayar" : "Nominal diterima"}
+            inputMode="numeric"
+            className="field h-9 w-32 shrink-0 text-sm tabular-nums"
+            defaultValue={debt.amount.toLocaleString("id-ID")}
+            required
+          />
+          <select name="account" aria-label={owe ? "Bayar dari" : "Masuk ke"} className="field h-9 min-w-0 flex-1 text-sm" defaultValue={cash[0]}>
+            {cash.map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </div>
+        <button className="btn-sm w-full" disabled={pending}>{owe ? "Sudah dibayar" : "Sudah diterima"}</button>
+        <p className="text-xs text-muted">Kurang dari sisa jadi cicilan. Lebihnya dicatat sebagai {owe ? "pengeluaran" : "pemasukan"}</p>
       </form>
-      {state?.message && !state.ok && <p className="pt-2 pl-12 text-sm text-expense">{state.message}</p>}
+      {state?.message && <p className={`pt-2 pl-12 text-sm ${state.ok ? "text-income" : "text-expense"}`}>{state.message}</p>}
     </details>
   );
 }

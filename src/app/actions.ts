@@ -371,16 +371,35 @@ export async function settleDebt(_: FormState, form: FormData): Promise<FormStat
   const debt = balances.find((a) => a.name === name && (a.kind === "owe" || a.kind === "owed"));
   const cash = balances.find((a) => a.name === str(form, "account") && a.kind === "cash");
   if (!debt || !cash) return { message: "Pilih rekening yang dipakai" };
-  const amount = Math.abs(debt.balance ?? 0);
-  if (!amount) return { message: "Sudah lunas" };
+  const remaining = Math.abs(debt.balance ?? 0);
+  if (!remaining) return { message: "Sudah lunas" };
+  const paid = rupiah(str(form, "amount"));
+  if (!paid) return { message: "Isi nominal yang dibayar" };
   const owe = debt.kind === "owe";
-  await sql`insert into transactions ${sql({
-    type: "transfer", amount, category: "Pindah Dana", note: owe ? `Bayar ${name.toLowerCase()}` : `Pelunasan ${name.toLowerCase()}`,
-    merchant: null, account: owe ? cash.name : debt.name, to_account: owe ? debt.name : cash.name,
-    needs_review: false, source: "manual", occurred_at: new Date(),
-  })}`;
+  const person = name.replace(/^(utang|piutang)\s+/i, "");
+  const settled = Math.min(paid, remaining);
+  const extra = paid - settled;
+  const now = new Date();
+  // Only the open balance moves through the debt account; anything paid beyond it is real spending or income
+  await sql.begin(async (t) => {
+    await t`insert into transactions ${t({
+      type: "transfer", amount: settled, category: "Pindah Dana",
+      note: `${paid < remaining ? "Cicilan" : owe ? "Bayar" : "Pelunasan"} ${name.toLowerCase()}`,
+      merchant: null, account: owe ? cash.name : debt.name, to_account: owe ? debt.name : cash.name,
+      needs_review: false, source: "manual", occurred_at: now,
+    })}`;
+    if (extra) {
+      await t`insert into transactions ${t({
+        type: owe ? "expense" : "income", amount: extra, category: owe ? "Lainnya" : "Pemasukan Lain",
+        note: owe ? `Lebih bayar ke ${person}` : `Lebih bayar dari ${person}`,
+        merchant: null, account: cash.name, to_account: null,
+        needs_review: false, source: "manual", occurred_at: now,
+      })}`;
+    }
+  });
   revalidatePath("/", "layout");
-  return { ok: true, message: "Lunas" };
+  if (paid < remaining) return { ok: true, message: `Dicicil, sisa Rp${(remaining - paid).toLocaleString("id-ID")}` };
+  return { ok: true, message: extra ? `Lunas, lebih Rp${extra.toLocaleString("id-ID")} dicatat` : "Lunas" };
 }
 
 // Records the gap between the real and app balance of each account,
