@@ -26,6 +26,8 @@ const claude: Recurring = {
   active: true,
   account: "Shopee PayLater",
   track_from: wibDate(2026, 10, 1),
+  autopay: true,
+  paid: [],
 };
 
 describe("dueDateFor", () => {

@@ -14,6 +14,7 @@ const KINDS = [
 export function RecurringForm({ currentMonth, accounts }: { currentMonth: string; accounts: string[] }) {
   const [state, action, pending] = useActionState(saveRecurring, undefined);
   const [kind, setKind] = useState<(typeof KINDS)[number]["value"]>("installment");
+  const [autopay, setAutopay] = useState(false);
   const installment = kind === "installment";
 
   return (
@@ -50,12 +51,34 @@ export function RecurringForm({ currentMonth, accounts }: { currentMonth: string
           <MonthPicker name="end_month" value="" optional={!installment} placeholder={installment ? "Pilih" : "Tanpa batas"} />
         </div>
       </div>
-      <label className="flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" name="include_current" className="accent-[var(--accent)]" defaultChecked />
-        Sudah terpotong periode ini
-      </label>
+      <AutopayField checked={autopay} onChange={setAutopay} />
+      {autopay && (
+        <label className="flex items-center gap-2 text-sm text-muted">
+          <input type="checkbox" name="include_current" className="accent-[var(--accent)]" defaultChecked />
+          Sudah terpotong periode ini
+        </label>
+      )}
       {state?.message && <p className={`text-sm ${state.ok ? "text-income" : "text-expense"}`}>{state.message}</p>}
       <button className="btn w-full" disabled={pending}>{pending ? "Menyimpan…" : "Tambah"}</button>
     </form>
+  );
+}
+
+export function AutopayField({ checked, onChange, defaultChecked }: { checked?: boolean; onChange?: (v: boolean) => void; defaultChecked?: boolean }) {
+  return (
+    <label className="flex items-start gap-2 text-sm">
+      <input
+        type="checkbox"
+        name="autopay"
+        className="mt-0.5 accent-[var(--accent)]"
+        checked={checked}
+        defaultChecked={defaultChecked}
+        onChange={onChange && ((e) => onChange(e.target.checked))}
+      />
+      <span>
+        Terpotong otomatis
+        <span className="block text-xs text-muted">Centang untuk langganan kartu/PayLater atau autodebet. Kalau Anda bayar sendiri, biarkan kosong: pembayaran yang Anda catat akan dihubungkan ke tagihan bulannya</span>
+      </span>
+    </label>
   );
 }

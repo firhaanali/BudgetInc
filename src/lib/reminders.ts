@@ -54,7 +54,7 @@ export async function sendDailyReminders(now = new Date()) {
     if (credit.has(r.account)) continue;
     for (const due of occurrences(r, tomorrow, new Date(tomorrow.getTime() + DAY))) {
       await notifyOnce(`rec:${r.id}:${wibDateKey(due)}`, {
-        title: `Besok ${r.name} terpotong`,
+        title: r.autopay ? `Besok ${r.name} terpotong` : `Besok jatuh tempo ${r.name}`,
         body: `${formatRp(r.amount)} dari ${r.account}`,
         url: "/atur/rutin",
       });

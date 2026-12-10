@@ -114,3 +114,15 @@ create table if not exists investment_values (
   recorded_at timestamptz not null default now()
 );
 alter table settings add column if not exists investment_target bigint check (investment_target > 0);
+
+-- Month of the recurring due date a payment settles, so a bill paid early or late is not counted again
+alter table transactions add column if not exists recurring_month date;
+update transactions set recurring_month = date_trunc('month', occurred_at at time zone 'Asia/Jakarta')::date
+  where recurring_id is not null and recurring_month is null;
+-- Only charges that happen by themselves are written on the due date. Bills the user pays wait for the real payment
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_name = 'recurring' and column_name = 'autopay') then
+    alter table recurring add column autopay boolean not null default false;
+    update recurring r set autopay = true from accounts a where a.name = r.account and a.kind = 'credit';
+  end if;
+end $$;

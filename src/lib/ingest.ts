@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { getSettings } from "./settings";
 import { sql } from "./db";
 import { cleanEmail, parseWithAI } from "./ai";
-import { syncScheduled } from "./schedule";
+import { linkPayment, syncScheduled } from "./schedule";
 import { getAccounts, resolveAccount } from "./accounts";
 import { getMerchantRule } from "./merchants";
 
@@ -79,7 +79,10 @@ export async function ingest(
               ${source}, ${at}, ${emailKey ? `${emailKey}:${i}` : null})
       on conflict (dedupe_key) do nothing
       returning id, type, amount, category, note, needs_review, account, occurred_at`;
-    if (row) result.created.push(row);
+    if (row) {
+      if (row.type === "expense") await linkPayment(row.id);
+      result.created.push(row);
+    }
   }
   return result;
 }

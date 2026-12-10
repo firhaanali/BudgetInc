@@ -3,7 +3,7 @@ import { sql } from "./db";
 import { INVESTMENT } from "./categories";
 import { getAccountBalances } from "./accounts";
 import { creditDueItems, creditTerms, getBills, type DueItem } from "./credit";
-import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, type Recurring } from "./schedule";
+import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, unpaid, type Recurring } from "./schedule";
 import { periodOf, shiftPeriod, type Period, periodDays } from "./time";
 import { getSettings } from "./settings";
 
@@ -83,9 +83,12 @@ export function totals(txs: Tx[]) {
 }
 
 // Recurring debits from cash accounts and credit bills due between from and to, by date
+// A window that has started also holds overdue unpaid debits, since that money is still owed
 function dueItems(recs: Recurring[], credit: Parameters<typeof creditDueItems>): DueItem[] {
-  const [, , , from, to] = credit;
-  const items = recs.flatMap((r) => occurrences(r, from, to).map((due) => ({ name: r.name, due, amount: r.amount })));
+  const [, , now, from, to] = credit;
+  const items = recs.flatMap((r) =>
+    (from <= now ? unpaid(r, to) : occurrences(r, from, to)).map((due) => ({ name: r.name, due: due < now ? now : due, amount: r.amount })),
+  );
   return [...items, ...creditDueItems(...credit)].sort((a, b) => a.due.getTime() - b.due.getTime());
 }
 const sum = (items: DueItem[]) => items.reduce((s, i) => s + i.amount, 0);
@@ -180,5 +183,5 @@ export async function getNeedsReview(): Promise<Tx[]> {
 
 export async function getRecurringOverview(now = new Date()) {
   const recs = await getRecurring();
-  return recs.map((r) => ({ r, next: r.active ? nextDue(r, now) : null, progress: installmentProgress(r, now) }));
+  return recs.map((r) => ({ r, next: r.active ? nextDue(r, now) : null, progress: installmentProgress(r) }));
 }

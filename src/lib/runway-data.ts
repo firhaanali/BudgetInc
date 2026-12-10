@@ -1,6 +1,6 @@
 import "server-only";
 import { getDashboard } from "./data";
-import { getRecurring, occurrences } from "./schedule";
+import { getRecurring, unpaid } from "./schedule";
 import { creditTerms, dueDateFor } from "./credit";
 import { paydaysAfter, simulate, type MoneyEvent } from "./runway";
 import { wibDay } from "./time";
@@ -19,7 +19,8 @@ export async function getRunway(now = new Date()) {
   const debits: MoneyEvent[] = [];
   for (const r of recs) {
     const t = terms.get(r.account);
-    for (const at of occurrences(r, now, horizon)) {
+    // Overdue unpaid debits land on today
+    for (const at of unpaid(r, horizon)) {
       debits.push({ at: t ? dueDateFor(at, t) : at, amount: -r.amount });
     }
   }

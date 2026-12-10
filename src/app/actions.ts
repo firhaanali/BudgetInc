@@ -19,6 +19,7 @@ import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts"
 import { fromWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
 import { getSettings } from "@/lib/settings";
+import { linkPayment } from "@/lib/schedule";
 import { loadCalendar } from "@/lib/calendar";
 
 export type FormState = { ok?: boolean; message?: string } | undefined;
@@ -101,8 +102,10 @@ export async function saveTransaction(_: FormState, form: FormData): Promise<For
   };
   if (id) {
     await sql`update transactions set ${sql(values)} where id = ${id}`;
+    if (form.has("recurring") || type !== "expense") await linkPayment(id, Number(str(form, "recurring")) || null);
   } else {
-    await sql`insert into transactions ${sql({ ...values, source: "manual" })}`;
+    const [row] = await sql<{ id: number }[]>`insert into transactions ${sql({ ...values, source: "manual" })} returning id`;
+    if (type === "expense") await linkPayment(row.id);
   }
   // The choice for a place is reused for later entries and fills in ones still waiting
   if (type === "expense" && values.merchant) await learnMerchant(values.merchant, values.category, account);
@@ -134,13 +137,14 @@ export async function saveRecurring(_: FormState, form: FormData): Promise<FormS
   if (end && end < start) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };
 
   const now = new Date();
-  // Optionally count a debit that already happened this period so the current budget is accurate
-  const trackFrom = form.get("include_current") === "on" ? periodOf(now).start : now;
+  const autopay = form.get("autopay") === "on";
+  // An automatic debit that already happened this period can be written now so the current budget is accurate
+  const trackFrom = autopay && form.get("include_current") === "on" ? periodOf(now).start : now;
   const account = (await resolveAccount(str(form, "account"), await getAccounts())) ?? (await getSettings()).salary_account;
   await sql`
-    insert into recurring (name, kind, amount, category, day_of_month, start_month, end_month, account, track_from)
+    insert into recurring (name, kind, amount, category, day_of_month, start_month, end_month, account, track_from, autopay)
     values (${name}, ${kind}, ${amount}, ${normalizeCategory("expense", str(form, "category"))}, ${day},
-            ${start + "-01"}, ${end ? end + "-01" : null}, ${account}, ${trackFrom})`;
+            ${start + "-01"}, ${end ? end + "-01" : null}, ${account}, ${trackFrom}, ${autopay})`;
   revalidatePath("/", "layout");
   return { ok: true, message: `${name} ditambahkan` };
 }
@@ -259,7 +263,7 @@ export async function updateRecurring(_: FormState, form: FormData): Promise<For
     update recurring
     set name = ${name}, amount = ${amount}, day_of_month = ${day}, account = ${account},
         category = ${normalizeCategory("expense", str(form, "category"))},
-        end_month = ${end ? end + "-01" : null}
+        end_month = ${end ? end + "-01" : null}, autopay = ${form.get("autopay") === "on"}
     where id = ${id} and (${end ? end + "-01" : null}::date is null or ${end ? end + "-01" : null}::date >= start_month)
     returning id`;
   if (!row) return { message: "Bulan terakhir tidak boleh sebelum bulan mulai" };

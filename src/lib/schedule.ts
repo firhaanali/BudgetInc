@@ -15,15 +15,21 @@ export type Recurring = {
   active: boolean;
   account: string;
   track_from: Date;
+  // Charged without the user doing anything, like a card subscription. Others wait for the real payment
+  autopay: boolean;
+  // Months already settled, as YYYY-MM
+  paid: string[];
 };
 
 export async function getRecurring(onlyActive = false): Promise<Recurring[]> {
   return sql<Recurring[]>`
-    select id, name, kind, amount, category, day_of_month,
-           start_month::text as start_month, end_month::text as end_month, active, account, track_from
-    from recurring
-    ${onlyActive ? sql`where active` : sql``}
-    order by active desc, day_of_month, id`;
+    select r.id, r.name, r.kind, r.amount, r.category, r.day_of_month,
+           r.start_month::text as start_month, r.end_month::text as end_month, r.active, r.account, r.track_from, r.autopay,
+           array(select to_char(t.recurring_month, 'YYYY-MM') from transactions t
+                 where t.recurring_id = r.id and t.recurring_month is not null) as paid
+    from recurring r
+    ${onlyActive ? sql`where r.active` : sql``}
+    order by r.active desc, r.day_of_month, r.id`;
 }
 
 const ym = (s: string) => s.slice(0, 7);
@@ -37,7 +43,7 @@ function inSchedule(r: Recurring, year: number, month: number) {
   return key >= ym(r.start_month) && (!r.end_month || key <= ym(r.end_month));
 }
 
-// Due dates from from up to but not including to
+// Unpaid due dates from from up to but not including to
 export function occurrences(r: Recurring, from: Date, to: Date): Date[] {
   const out: Date[] = [];
   const f = wibParts(from);
@@ -46,30 +52,61 @@ export function occurrences(r: Recurring, from: Date, to: Date): Date[] {
     const y = f.year + Math.floor((f.month + i) / 12);
     const m = (f.month + i) % 12;
     if (y > t.year || (y === t.year && m > t.month)) break;
-    if (!inSchedule(r, y, m)) continue;
+    if (!inSchedule(r, y, m) || r.paid.includes(monthKey(y, m))) continue;
     const due = dueDate(r, y, m);
     if (due >= from && due < to) out.push(due);
   }
   return out;
 }
 
-// Total payments and how many remain after now
-export function installmentProgress(r: Recurring, now: Date) {
+// Unpaid due dates before to, including overdue ones since tracking started
+export const unpaid = (r: Recurring, to: Date) => occurrences(r, startOfWibDay(r.track_from), to);
+
+// Total payments and how many are still unpaid
+export function installmentProgress(r: Recurring) {
   if (!r.end_month) return null;
   const [sy, sm] = r.start_month.split("-").map(Number);
   const [ey, em] = r.end_month.split("-").map(Number);
   const total = (ey - sy) * 12 + (em - sm) + 1;
   // em is 1-based, so wibDate(ey, em, 1) is the first day after end_month
-  const remaining = occurrences(r, new Date(now.getTime() + 1), wibDate(ey, em, 1)).length;
+  const remaining = unpaid(r, wibDate(ey, em, 1)).length;
   return { total, remaining, paid: total - remaining, remainingAmount: remaining * r.amount };
 }
 
 export function nextDue(r: Recurring, now: Date): Date | null {
   const { year, month } = wibParts(now);
-  return occurrences(r, now, wibDate(year, month + 13, 1))[0] ?? null;
+  return unpaid(r, wibDate(year, month + 13, 1))[0] ?? null;
 }
 
-// Writes salary and recurring debits due by now as transactions
+// The due date a payment settles: the first unpaid one from the month before the payment to the month after
+export function settles(r: Recurring, paidAt: Date): Date | null {
+  const { year, month } = wibParts(paidAt);
+  const monthBefore = wibDate(year, month - 1, 1);
+  const tracked = startOfWibDay(r.track_from);
+  return occurrences(r, monthBefore > tracked ? monthBefore : tracked, wibDate(year, month + 2, 1))[0] ?? null;
+}
+
+// Ties a recorded expense to a recurring item. Without a choice it looks for the same category and amount, null unlinks
+export async function linkPayment(txId: number, choice?: number | null) {
+  const [tx] = await sql<{ type: string; amount: number; category: string; source: string; occurred_at: Date }[]>`
+    select type, amount, category, source, occurred_at from transactions where id = ${txId}`;
+  // Debits the scheduler wrote already belong to their month
+  if (!tx || tx.source === "recurring") return;
+  await sql`update transactions set recurring_id = null, recurring_month = null where id = ${txId}`;
+  if (tx.type !== "expense" || choice === null) return;
+  const candidates = (await getRecurring(true)).filter((r) =>
+    choice === undefined ? r.category === tx.category && r.amount === tx.amount : r.id === choice,
+  );
+  const match = candidates
+    .map((r) => ({ r, due: settles(r, tx.occurred_at) }))
+    .filter((m): m is { r: Recurring; due: Date } => m.due !== null)
+    .sort((a, b) => a.due.getTime() - b.due.getTime())[0];
+  if (!match) return;
+  const { year, month } = wibParts(match.due);
+  await sql`update transactions set recurring_id = ${match.r.id}, recurring_month = ${monthKey(year, month) + "-01"} where id = ${txId}`;
+}
+
+// Writes salary and automatic debits due by now as transactions
 // Dedupe keys make it safe to call on every request
 export async function syncScheduled(now = new Date()) {
   const settings = await getSettings();
@@ -92,13 +129,15 @@ export async function syncScheduled(now = new Date()) {
         source: "salary",
         occurred_at: pay,
         recurring_id: null,
+        recurring_month: null,
         dedupe_key: `salary:${monthKey(since.year, month)}`,
       });
     }
   }
 
   for (const r of await getRecurring(true)) {
-    for (const due of occurrences(r, startOfWibDay(r.track_from), new Date(now.getTime() + 1))) {
+    if (!r.autopay) continue;
+    for (const due of unpaid(r, new Date(now.getTime() + 1))) {
       const { year, month } = wibParts(due);
       rows.push({
         type: "expense",
@@ -110,6 +149,7 @@ export async function syncScheduled(now = new Date()) {
         source: "recurring",
         occurred_at: due,
         recurring_id: r.id,
+        recurring_month: `${monthKey(year, month)}-01`,
         dedupe_key: `rec:${r.id}:${monthKey(year, month)}`,
       });
     }
@@ -117,6 +157,6 @@ export async function syncScheduled(now = new Date()) {
 
   if (rows.length === 0) return;
   await sql`
-    insert into transactions ${sql(rows, "type", "amount", "category", "merchant", "note", "account", "source", "occurred_at", "recurring_id", "dedupe_key")}
+    insert into transactions ${sql(rows, "type", "amount", "category", "merchant", "note", "account", "source", "occurred_at", "recurring_id", "recurring_month", "dedupe_key")}
     on conflict (dedupe_key) do nothing`;
 }

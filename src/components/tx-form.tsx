@@ -16,6 +16,8 @@ type Initial = {
   account?: string | null;
   to_account?: string | null;
   occurred_at: string;
+  source?: string;
+  recurring_id?: number | null;
 };
 
 const TYPES = [
@@ -32,7 +34,19 @@ const SHORT: Record<string, string> = {
   Transportasi: "Transport",
 };
 
-export function TxForm({ initial, accounts, today, paydays }: { initial: Initial; accounts: string[]; today: string; paydays: string[] }) {
+export function TxForm({
+  initial,
+  accounts,
+  today,
+  paydays,
+  recurring = [],
+}: {
+  initial: Initial;
+  accounts: string[];
+  today: string;
+  paydays: string[];
+  recurring?: { id: number; name: string }[];
+}) {
   const [state, action, pending] = useActionState(saveTransaction, undefined);
   const [type, setType] = useState<TxType>(initial.type);
   const categories: readonly string[] = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -112,6 +126,19 @@ export function TxForm({ initial, accounts, today, paydays }: { initial: Initial
         {type === "transfer" && <AccountPicker name="to_account" label="Ke" options={options} initial={initial.to_account} />}
 
         <DateTimePicker name="occurred_at" value={initial.occurred_at} today={today} paydays={paydays} />
+
+        {/* Debits the scheduler wrote stay tied to their month */}
+        {type === "expense" && initial.id && initial.source !== "recurring" && recurring.length > 0 && (
+          <label className="flex items-center gap-3">
+            <span className="w-12 shrink-0 text-xs text-muted">Rutin</span>
+            <select name="recurring" aria-label="Pembayaran rutin" className="field h-9 min-w-0 flex-1 text-sm" defaultValue={initial.recurring_id ?? ""}>
+              <option value="">Bukan pembayaran rutin</option>
+              {recurring.map((r) => (
+                <option key={r.id} value={r.id}>Bayar {r.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {state?.message && <p className="text-sm text-expense">{state.message}</p>}
         <button className="btn w-full" disabled={pending}>{pending ? "Menyimpan…" : "Simpan"}</button>

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { addAccount, deleteAccount, deleteRecurring, saveSettings, setAccountBalance, updateRecurring } from "@/app/actions";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { MonthPicker } from "./date-picker";
+import { AutopayField } from "./recurring-form";
 import { Money } from "./ui";
 
 export function CopyField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
@@ -38,6 +39,7 @@ type RecurringValues = {
   day_of_month: number;
   end_month: string | null;
   account: string;
+  autopay: boolean;
 };
 
 export function RecurringEditor({ r, accounts }: { r: RecurringValues; accounts: string[] }) {
@@ -64,6 +66,7 @@ export function RecurringEditor({ r, accounts }: { r: RecurringValues; accounts:
           <span className="label">{r.kind === "installment" ? "Cicilan terakhir" : "Berakhir"}</span>
           <MonthPicker name="end_month" value={r.end_month?.slice(0, 7) ?? ""} optional={r.kind !== "installment"} placeholder="Tanpa batas" />
         </div>
+        <AutopayField defaultChecked={r.autopay} />
         {state?.message && <p className={`text-sm ${state.ok ? "text-income" : "text-expense"}`}>{state.message}</p>}
         <div className="flex gap-2 pt-1">
           <button className="btn-sm flex-1" disabled={pending}>{pending ? "Menyimpan…" : "Simpan"}</button>

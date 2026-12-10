@@ -7,6 +7,7 @@ import { paydaysAround } from "@/lib/time";
 import { TxForm } from "@/components/tx-form";
 import { PageLoading, PageTitle } from "@/components/ui";
 import { toWibInput } from "@/lib/format";
+import { getRecurring } from "@/lib/schedule";
 
 export default function EditTransactionPage({ params }: PageProps<"/transactions/[id]">) {
   return (
@@ -23,10 +24,11 @@ async function Edit({ params }: { params: PageProps<"/transactions/[id]">["param
   await requirePageSession();
   const raw = (await params).id;
   const id = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
-  const [tx, accounts, balances] = await Promise.all([
+  const [tx, accounts, balances, recurring] = await Promise.all([
     Number.isInteger(id) ? getTransaction(id) : undefined,
     getAccounts(),
     getAccountBalances(),
+    getRecurring(true),
   ]);
   if (!tx) notFound();
   const now = new Date();
@@ -44,6 +46,7 @@ async function Edit({ params }: { params: PageProps<"/transactions/[id]">["param
       accounts={accounts}
       today={toWibInput(now).slice(0, 10)}
       paydays={paydaysAround(now)}
+      recurring={recurring.map((r) => ({ id: r.id, name: r.name }))}
     />
     </>
   );

@@ -54,10 +54,13 @@ async function Content() {
                       <Money value={r.amount} className="shrink-0 text-[15px]" />
                     </div>
                     <p className="truncate text-xs text-muted">
+                      {next && next < now && <span className="text-expense">belum dibayar sejak {formatDate(next)} · </span>}
                       {progress
                         ? `${progress.paid}/${progress.total} · lunas ${formatMonth(new Date(`${r.end_month}T12:00:00+07:00`))}`
                         : next
-                          ? `berikutnya ${formatDate(next)}`
+                          ? next < now
+                            ? `tgl ${r.day_of_month}`
+                            : `berikutnya ${formatDate(next)}`
                           : `tgl ${r.day_of_month}`}
                       {` · ${r.account}`}
                     </p>
