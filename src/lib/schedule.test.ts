@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installmentProgress, nextDue, occurrences, settles, type Recurring } from "./schedule";
+import { installmentProgress, matchPayment, nextDue, occurrences, settles, type Recurring } from "./schedule";
 import { wibDate } from "./time";
 
 const shoes: Recurring = {
@@ -88,5 +88,35 @@ describe("settles", () => {
 
   it("settles nothing outside the window", () => {
     expect(settles({ ...rent, paid: ["2026-12", "2027-01"] }, wibDate(2026, 11, 28))).toBeNull();
+  });
+});
+
+describe("matchPayment", () => {
+  const motor: Recurring = { ...rent, id: 1, name: "Cicilan motor", kind: "installment", amount: 1_324_500, category: "Cicilan", day_of_month: 25, start_month: "2026-11-01", end_month: "2027-01-01" };
+  const icloud: Recurring = { ...rent, id: 4, name: "iCloud", kind: "subscription", amount: 15_000, category: "Langganan", day_of_month: 30, autopay: true };
+  const paidOn = wibDate(2026, 11, 24);
+
+  it("matches the same category and exact amount", () => {
+    expect(matchPayment([rent, motor], { amount: 1_324_500, category: "Cicilan", occurred_at: paidOn })?.r.id).toBe(1);
+  });
+
+  it("matches a payment the AI filed under a loose category", () => {
+    expect(matchPayment([rent, motor], { amount: 1_324_500, category: "Transfer Keluar", occurred_at: paidOn })?.r.id).toBe(1);
+  });
+
+  it("ignores a different specific category", () => {
+    expect(matchPayment([motor], { amount: 1_324_500, category: "Belanja", occurred_at: paidOn })).toBeNull();
+  });
+
+  it("ignores an amount that is not exact", () => {
+    expect(matchPayment([motor], { amount: 1_324_000, category: "Cicilan", occurred_at: paidOn })).toBeNull();
+  });
+
+  it("leaves automatic charges to the scheduler", () => {
+    expect(matchPayment([icloud], { amount: 15_000, category: "Langganan", occurred_at: paidOn })).toBeNull();
+  });
+
+  it("follows an explicit choice whatever the amount", () => {
+    expect(matchPayment([rent, motor], { amount: 1_600_000, category: "Tempat Tinggal", occurred_at: paidOn }, 3)?.r.id).toBe(3);
   });
 });

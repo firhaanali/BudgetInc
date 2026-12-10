@@ -25,7 +25,7 @@ Return ONLY JSON: {"transactions":[{"type","amount","category","merchant","note"
 - amount: integer rupiah. "25rb"/"25k" = 25000, "1,5jt" = 1500000, "Rp 1.250.000,00" = 1250000.
 - category: expense one of ${JSON.stringify(EXPENSE_CATEGORIES)}; income one of ${JSON.stringify(INCOME_CATEGORIES)}; transfer null.
   Hints: food/drinks/coffee/restaurants -> "Makan & Minum"; fuel/bensin/parking/tol/ojek/Gojek/Grab rides -> "Transportasi";
-  kos/rent -> "Tempat Tinggal"; electricity/water/internet/pulsa -> "Tagihan"; streaming/apps and online services billed by usage (OpenRouter, Neon, Vercel, Claude, OpenAI, cloud/API/hosting) -> "Langganan";
+  kos/rent -> "Tempat Tinggal"; cicilan/angsuran/leasing/kredit motor/installment payments -> "Cicilan"; electricity/water/internet/pulsa -> "Tagihan"; streaming/apps and online services billed by usage (OpenRouter, Neon, Vercel, Claude, OpenAI, cloud/API/hosting) -> "Langganan";
   reksadana/saham/Bibit/Ajaib/Bareksa/Stockbit -> "Investasi".
   Selling or withdrawing mutual funds or stocks back to the user's account ("jual reksadana", "cairkan Bibit") is "income" with category "Pencairan Investasi".
 - merchant: where the money went or came from (shop, place, payee, sender) only if stated, else null. Never guess. Null for transfer.

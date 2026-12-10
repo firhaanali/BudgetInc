@@ -86,21 +86,36 @@ export function settles(r: Recurring, paidAt: Date): Date | null {
   return occurrences(r, monthBefore > tracked ? monthBefore : tracked, wibDate(year, month + 2, 1))[0] ?? null;
 }
 
-// Ties a recorded expense to a recurring item. Without a choice it looks for the same category and amount, null unlinks
+// Where a bill payment lands when the payee or note does not name what it was for
+const LOOSE_CATEGORIES = new Set(["Cicilan", "Tagihan", "Transfer Keluar", "Lainnya"]);
+
+type Payment = { amount: number; category: string; occurred_at: Date };
+
+// The recurring item and due date a payment settles. Without a choice only bills paid by hand with the exact amount match,
+// in the same category or a loose one, preferring the same category
+export function matchPayment(recs: Recurring[], tx: Payment, choice?: number) {
+  const candidates = recs.filter((r) =>
+    choice === undefined
+      ? !r.autopay && r.amount === tx.amount && (r.category === tx.category || LOOSE_CATEGORIES.has(tx.category))
+      : r.id === choice,
+  );
+  return (
+    candidates
+      .map((r) => ({ r, due: settles(r, tx.occurred_at) }))
+      .filter((m): m is { r: Recurring; due: Date } => m.due !== null)
+      .sort((a, b) => Number(b.r.category === tx.category) - Number(a.r.category === tx.category) || a.due.getTime() - b.due.getTime())[0] ?? null
+  );
+}
+
+// Ties a recorded expense to a recurring item. Without a choice it looks for a match, null unlinks
 export async function linkPayment(txId: number, choice?: number | null) {
-  const [tx] = await sql<{ type: string; amount: number; category: string; source: string; occurred_at: Date }[]>`
+  const [tx] = await sql<(Payment & { type: string; source: string })[]>`
     select type, amount, category, source, occurred_at from transactions where id = ${txId}`;
   // Debits the scheduler wrote already belong to their month
   if (!tx || tx.source === "recurring") return;
   await sql`update transactions set recurring_id = null, recurring_month = null where id = ${txId}`;
   if (tx.type !== "expense" || choice === null) return;
-  const candidates = (await getRecurring(true)).filter((r) =>
-    choice === undefined ? r.category === tx.category && r.amount === tx.amount : r.id === choice,
-  );
-  const match = candidates
-    .map((r) => ({ r, due: settles(r, tx.occurred_at) }))
-    .filter((m): m is { r: Recurring; due: Date } => m.due !== null)
-    .sort((a, b) => a.due.getTime() - b.due.getTime())[0];
+  const match = matchPayment(await getRecurring(true), tx, choice);
   if (!match) return;
   const { year, month } = wibParts(match.due);
   await sql`update transactions set recurring_id = ${match.r.id}, recurring_month = ${monthKey(year, month) + "-01"} where id = ${txId}`;
