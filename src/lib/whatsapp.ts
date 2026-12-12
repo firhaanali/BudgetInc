@@ -29,10 +29,12 @@ export function billMessage(o: { place: string; date: string; breakdown: Breakdo
     ...(b.discount ? [`Diskon: −${formatRp(b.discount)}`] : []),
     `Total *${formatRp(b.total)}*`,
   ];
-  // Older debts are named by place, like "Obihiro + FNF", with the amount still open
+  // Older debts are one line by place, like "FNF Rp 37.000 + Obihiro Rp 182.490 = Rp 219.490"
   if (!o.friendPaid && o.net > b.total && o.open.length > 1) {
-    const places = o.open.map((e, i) => `${i ? (e.amount < 0 ? " − " : " + ") : e.amount < 0 ? "−" : ""}${placeOf(e.note)}`).join("");
-    lines.push(`${places} *${formatRp(o.net)}*`);
+    const places = o.open
+      .map((e, i) => `${i ? (e.amount < 0 ? " − " : " + ") : e.amount < 0 ? "−" : ""}${placeOf(e.note)} ${formatRp(Math.abs(e.amount))}`)
+      .join("");
+    lines.push(`${places} = *${formatRp(o.net)}*`);
   }
   return lines.join("\n");
 }

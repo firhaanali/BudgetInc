@@ -48,7 +48,7 @@ describe("billMessage", () => {
       "Service 5%: Rp 7.900",
       "Pajak 10%: Rp 16.590",
       "Total *Rp 182.490*",
-      "FNF + Obihiro *Rp 219.490*",
+      "FNF Rp 37.000 + Obihiro Rp 182.490 = *Rp 219.490*",
     ]);
   });
 
@@ -113,6 +113,6 @@ describe("billMessage with debts both ways", () => {
     const breakdown = { items: [{ name: "Ramen", amount: 50_000 }], service: 0, tax: 0, discount: 0, serviceRate: null, taxRate: null, total: 50_000 };
     const open = [{ note: "Obihiro", amount: 118_965 }, { note: "MUYEN COFFEE", amount: -42_356 }, { note: "Ramen Ya", amount: 50_000 }];
     const text = billMessage({ place: "Ramen Ya", date: "14 Des", breakdown, net: 126_609, open, friendPaid: false });
-    expect(plain(text).split("\n").at(-1)).toBe("Obihiro − MUYEN COFFEE + Ramen Ya *Rp 126.609*");
+    expect(plain(text).split("\n").at(-1)).toBe("Obihiro Rp 118.965 − MUYEN COFFEE Rp 42.356 + Ramen Ya Rp 50.000 = *Rp 126.609*");
   });
 });
