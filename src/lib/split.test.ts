@@ -61,11 +61,11 @@ describe("shareText", () => {
     const { total, shares } = splitBill(lines, extras);
     const text = shareText({ place: "", date: "12 Des", lines, shares, total, payer: ME });
     expect(text.replace(/\u00a0/g, " ").split("\n")).toEqual([
-      "Patungan 12 Des",
+      "12 Des",
       "• Rheza: NIKU Truffle L, Infused Water = *Rp 118.965*",
       "• Iqbal: MIX Truffle L, Infused Water = *Rp 182.490*",
       "• Saya: MIX Kabayaki L, Ocha = *Rp 159.390*",
-      "Total Rp 460.845, sudah termasuk service dan pajak. Sudah saya bayar dulu ya",
+      "Total Rp 460.845 (termasuk service & pajak)",
     ]);
   });
 });

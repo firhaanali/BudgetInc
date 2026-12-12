@@ -26,26 +26,25 @@ describe("waLink", () => {
 
 describe("billMessage", () => {
   it("lists only that friend's order and adds older debt when there is some", () => {
-    const text = billMessage({ person: "Iqbal", place: "Obihiro", date: "12 Des", items: ["MIX Truffle L", "Infused Water"], share: 182_490, net: 219_490, friendPaid: false });
+    const text = billMessage({ place: "Obihiro", date: "12 Des", items: ["MIX Truffle L", "Infused Water"], share: 182_490, net: 219_490, friendPaid: false });
     expect(plain(text).split("\n")).toEqual([
-      "Halo Iqbal, rincian patungan Obihiro, 12 Des:",
+      "Obihiro, 12 Des",
       "• MIX Truffle L",
       "• Infused Water",
-      "Bagian kamu *Rp 182.490* (sudah termasuk service dan pajak)",
-      "Total yang belum dibayar sekarang *Rp 219.490*",
+      "Total *Rp 182.490* (termasuk service & pajak)",
+      "Semua yang belum dibayar *Rp 219.490*",
     ]);
   });
 
-  it("tells the friend who paid what the user owes", () => {
-    const text = billMessage({ person: "Rheza", place: "Muyen", date: "12 Des", items: ["Latte"], share: 42_356, net: -42_356, friendPaid: true });
-    expect(plain(text)).toContain("Totalnya *Rp 42.356* (sudah termasuk service dan pajak), nanti aku transfer ya");
+  it("tells the friend who paid only the user's part", () => {
+    const text = billMessage({ place: "Muyen", date: "12 Des", items: ["Latte"], share: 42_356, net: -42_356, friendPaid: true });
+    expect(plain(text).split("\n")).toEqual(["Muyen, 12 Des", "• Latte", "Total *Rp 42.356* (termasuk service & pajak)"]);
   });
 });
 
 describe("debtMessage", () => {
   it("shows both sides and the difference", () => {
     const text = debtMessage({
-      person: "Rheza",
       net: 76_609,
       entries: [
         { at: new Date("2026-12-12T07:19:00Z"), note: "Bayarin Rheza makan", amount: 118_965 },
@@ -53,10 +52,9 @@ describe("debtMessage", () => {
       ],
     });
     expect(plain(text).split("\n")).toEqual([
-      "Halo Rheza, rincian utang-piutang kita:",
       "• 12 Des Bayarin Rheza makan: Rp 118.965",
       "• 12 Des Muyen Coffee (kamu yang bayar): −Rp 42.356",
-      "Jadi totalnya *Rp 76.609* ya",
+      "Total *Rp 76.609*",
     ]);
   });
 });

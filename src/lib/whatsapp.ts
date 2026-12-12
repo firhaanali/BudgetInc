@@ -13,21 +13,18 @@ export const waLink = (phone: string | null, text: string) =>
 
 const day = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
 
-// One friend's part of a shared bill, plus everything they still owe when that is more than this bill
-export function billMessage(o: { person: string; place: string; date: string; items: string[]; share: number; net: number; friendPaid: boolean }) {
-  const where = [o.place, o.date].filter(Boolean).join(", ");
-  if (o.friendPaid) {
-    return [`Halo ${o.person}, bagianku di ${where}:`, ...o.items.map((i) => `• ${i}`), `Totalnya *${formatRp(o.share)}* (sudah termasuk service dan pajak), nanti aku transfer ya`].join("\n");
-  }
-  const lines = [`Halo ${o.person}, rincian patungan ${where}:`, ...o.items.map((i) => `• ${i}`), `Bagian kamu *${formatRp(o.share)}* (sudah termasuk service dan pajak)`];
-  if (o.net > o.share) lines.push(`Total yang belum dibayar sekarang *${formatRp(o.net)}*`);
+const heading = (place: string, date: string) => [place, date].filter(Boolean).join(", ");
+
+// One person's part of a shared bill, plus everything still open when that is more than this bill
+export function billMessage(o: { place: string; date: string; items: string[]; share: number; net: number; friendPaid: boolean }) {
+  const lines = [heading(o.place, o.date), ...o.items.map((i) => `• ${i}`), `Total *${formatRp(o.share)}* (termasuk service & pajak)`];
+  if (!o.friendPaid && o.net > o.share) lines.push(`Semua yang belum dibayar *${formatRp(o.net)}*`);
   return lines.join("\n");
 }
 
 // Everything open with one friend since it was last settled. Positive amounts are what they owe
-export function debtMessage(o: { person: string; net: number; entries: { at: Date; note: string; amount: number }[] }) {
+export function debtMessage(o: { net: number; entries: { at: Date; note: string; amount: number }[] }) {
   const rows = o.entries.map((e) => `• ${day.format(e.at)} ${e.note}${e.amount < 0 ? " (kamu yang bayar)" : ""}: ${e.amount < 0 ? "−" : ""}${formatRp(Math.abs(e.amount))}`);
-  const end =
-    o.net > 0 ? `Jadi totalnya *${formatRp(o.net)}* ya` : o.net < 0 ? `Jadi utangku ke kamu *${formatRp(-o.net)}*, nanti aku transfer ya` : "Jadi kita impas";
-  return [`Halo ${o.person}, rincian utang-piutang kita:`, ...rows, end].join("\n");
+  const end = o.net > 0 ? `Total *${formatRp(o.net)}*` : o.net < 0 ? `Total aku ke kamu *${formatRp(-o.net)}*` : "Impas";
+  return [...rows, end].join("\n");
 }

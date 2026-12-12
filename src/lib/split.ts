@@ -51,6 +51,6 @@ export function shareText(o: { place: string; date: string; lines: SplitLine[]; 
   const rows = [...o.shares].sort(([a], [b]) => Number(a === ME) - Number(b === ME)).map(([p, v]) => {
     return `• ${label(p)}: ${itemsOf(o.lines, p).join(", ")} = *${formatRp(v)}*`;
   });
-  const paid = o.payer === ME ? "Sudah saya bayar dulu ya" : `Dibayar ${o.payer} dulu`;
-  return [`Patungan ${o.place ? `${o.place}, ` : ""}${o.date}`, ...rows, `Total ${formatRp(o.total)}, sudah termasuk service dan pajak. ${paid}`].join("\n");
+  const paid = o.payer === ME ? "" : `, dibayar ${o.payer}`;
+  return [[o.place, o.date].filter(Boolean).join(", "), ...rows, `Total ${formatRp(o.total)} (termasuk service & pajak${paid})`].join("\n");
 }
