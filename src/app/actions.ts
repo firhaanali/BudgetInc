@@ -541,7 +541,7 @@ const MAX_LINES = 200;
 const wholeRupiah = (v: unknown, max = 100_000_000) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : null);
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
-export type Contact = { person: string; phone: string | null; net: number };
+export type Contact = { person: string; phone: string | null; net: number; open: { note: string; amount: number }[] };
 export type SplitResult = FormState & { contacts?: Contact[] };
 
 // Saves a shared bill. The user's share is spending, and what friends owe or what the user owes a friend becomes a debt
@@ -608,7 +608,7 @@ export async function saveSplit(input: SplitInput): Promise<SplitResult> {
   const ledger = await getFriendDebts();
   const contact = (person: string): Contact => {
     const f = ledger.find((d) => d.person.toLowerCase() === person.toLowerCase());
-    return { person, phone: f?.phone ?? null, net: f?.net ?? 0 };
+    return { person, phone: f?.phone ?? null, net: f?.net ?? 0, open: f?.entries.map((e) => ({ note: e.note, amount: e.amount })) ?? [] };
   };
   if (payer !== ME) {
     const others = friends.filter(([p]) => p !== payer).map(([p]) => p);

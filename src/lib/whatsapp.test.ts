@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billMessage, debtMessage, forFriend, normalizePhone, waLink } from "./whatsapp";
+import { billMessage, debtMessage, forFriend, normalizePhone, placeOf, waLink } from "./whatsapp";
 import { ME, breakdownOf, splitBill } from "./split";
 
 const plain = (s: string) => s.replace(/ /g, " ");
@@ -39,7 +39,8 @@ describe("billMessage", () => {
 
   it("shows each item, the fees with their rates and older debt", () => {
     const breakdown = breakdownOf(lines, extras, "Iqbal", shares.get("Iqbal")!);
-    const text = billMessage({ place: "Obihiro", date: "12 Des", breakdown, net: 219_490, friendPaid: false });
+    const open = [{ note: "Bayarin Iqbal ngopi di FNF", amount: 37_000 }, { note: "Obihiro", amount: 182_490 }];
+    const text = billMessage({ place: "Obihiro", date: "12 Des", breakdown, net: 219_490, open, friendPaid: false });
     expect(plain(text).split("\n")).toEqual([
       "Obihiro, 12 Des",
       "• MIX Truffle L: Rp 149.000",
@@ -47,13 +48,13 @@ describe("billMessage", () => {
       "Service 5%: Rp 7.900",
       "Pajak 10%: Rp 16.590",
       "Total *Rp 182.490*",
-      "Semua yang belum dibayar *Rp 219.490*",
+      "FNF + Obihiro *Rp 219.490*",
     ]);
   });
 
   it("tells the friend who paid only the user's part", () => {
     const breakdown = breakdownOf(lines, extras, ME, shares.get(ME)!);
-    const text = billMessage({ place: "Obihiro", date: "12 Des", breakdown, net: -159_390, friendPaid: true });
+    const text = billMessage({ place: "Obihiro", date: "12 Des", breakdown, net: -159_390, open: [], friendPaid: true });
     expect(plain(text).split("\n")).toEqual([
       "Obihiro, 12 Des",
       "• MIX Kabayaki L: Rp 129.000",
@@ -84,7 +85,7 @@ describe("debtMessage", () => {
     });
     expect(plain(text).split("\n")).toEqual([
       "• 12 Des Makan: Rp 118.965",
-      "• 12 Des Muyen Coffee (kamu yang bayar): −Rp 42.356",
+      "• 12 Des Muyen Coffee: −Rp 42.356",
       "Total *Rp 76.609*",
     ]);
   });
@@ -96,5 +97,22 @@ describe("forFriend", () => {
     expect(forFriend("Bayarin Rheza")).toBe("Patungan");
     expect(forFriend("Dipinjam Iqbal")).toBe("Pinjam");
     expect(forFriend("MUYEN COFFEE")).toBe("MUYEN COFFEE");
+  });
+});
+
+describe("placeOf", () => {
+  it("keeps the place from a note", () => {
+    expect(placeOf("Bayarin Iqbal ngopi di FNF")).toBe("FNF");
+    expect(placeOf("Obihiro Nikudon")).toBe("Obihiro Nikudon");
+    expect(placeOf("Bayarin Rheza makan")).toBe("Makan");
+  });
+});
+
+describe("billMessage with debts both ways", () => {
+  it("subtracts what the user owes from the open places", () => {
+    const breakdown = { items: [{ name: "Ramen", amount: 50_000 }], service: 0, tax: 0, discount: 0, serviceRate: null, taxRate: null, total: 50_000 };
+    const open = [{ note: "Obihiro", amount: 118_965 }, { note: "MUYEN COFFEE", amount: -42_356 }, { note: "Ramen Ya", amount: 50_000 }];
+    const text = billMessage({ place: "Ramen Ya", date: "14 Des", breakdown, net: 126_609, open, friendPaid: false });
+    expect(plain(text).split("\n").at(-1)).toBe("Obihiro − MUYEN COFFEE + Ramen Ya *Rp 126.609*");
   });
 });

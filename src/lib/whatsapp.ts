@@ -18,7 +18,7 @@ const heading = (place: string, date: string) => [place, date].filter(Boolean).j
 
 // One person's part of a shared bill with the price of each item and their part of each fee,
 // plus everything still open when that is more than this bill
-export function billMessage(o: { place: string; date: string; breakdown: Breakdown; net: number; friendPaid: boolean }) {
+export function billMessage(o: { place: string; date: string; breakdown: Breakdown; net: number; open: { note: string; amount: number }[]; friendPaid: boolean }) {
   const b = o.breakdown;
   const pct = (r: number | null) => (r === null ? "" : ` ${String(r).replace(".", ",")}%`);
   const lines = [
@@ -29,7 +29,11 @@ export function billMessage(o: { place: string; date: string; breakdown: Breakdo
     ...(b.discount ? [`Diskon: −${formatRp(b.discount)}`] : []),
     `Total *${formatRp(b.total)}*`,
   ];
-  if (!o.friendPaid && o.net > b.total) lines.push(`Semua yang belum dibayar *${formatRp(o.net)}*`);
+  // Older debts are named by place, like "Obihiro + FNF", with the amount still open
+  if (!o.friendPaid && o.net > b.total && o.open.length > 1) {
+    const places = o.open.map((e, i) => `${i ? (e.amount < 0 ? " − " : " + ") : e.amount < 0 ? "−" : ""}${placeOf(e.note)}`).join("");
+    lines.push(`${places} *${formatRp(o.net)}*`);
+  }
   return lines.join("\n");
 }
 
@@ -39,10 +43,13 @@ export function forFriend(note: string) {
   return what ? what[0].toUpperCase() + what.slice(1) : "Patungan";
 }
 
+// The place in a note, so "Ngopi di FNF" becomes "FNF"
+export const placeOf = (note: string) => forFriend(note).replace(/^.*?\bdi\s+/i, "") || "Patungan";
+
 // Everything open with one friend since it was last settled. Positive amounts are what they owe
 export function debtMessage(o: { net: number; entries: { at: Date; note: string; amount: number }[] }) {
   const rows = o.entries.map(
-    (e) => `• ${day.format(e.at)} ${forFriend(e.note)}${e.amount < 0 ? " (kamu yang bayar)" : ""}: ${e.amount < 0 ? "−" : ""}${formatRp(Math.abs(e.amount))}`,
+    (e) => `• ${day.format(e.at)} ${forFriend(e.note)}: ${e.amount < 0 ? "−" : ""}${formatRp(Math.abs(e.amount))}`,
   );
   const end = o.net > 0 ? `Total *${formatRp(o.net)}*` : o.net < 0 ? `Total aku ke kamu *${formatRp(-o.net)}*` : "Impas";
   return [...rows, end].join("\n");
