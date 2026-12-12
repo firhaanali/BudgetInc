@@ -24,6 +24,10 @@ export type IngestResult = {
 
 const THREE_DAYS = 3 * 24 * 3600_000;
 
+const hash = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
+// The same photo sent twice is recorded once, whichever way it was saved
+export const receiptKey = (image: string) => "receipt:" + hash(image);
+
 // Bank emails for salary and auto debits are skipped when the scheduler already recorded them
 export async function ingest(
   input: string,
@@ -35,9 +39,8 @@ export async function ingest(
   if (!text) return { created: [], skipped: [] };
 
   // The same email, photo or note sent again by the phone is recorded only once
-  const hash = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
   const emailKey =
-    source === "email" ? "email:" + hash(text) : image ? "receipt:" + hash(image) : key ? "note:" + hash(key) : null;
+    source === "email" ? "email:" + hash(text) : image ? receiptKey(image) : key ? "note:" + hash(key) : null;
   if (emailKey) {
     const [seen] = await sql`select 1 from transactions where dedupe_key like ${emailKey + ":%"} limit 1`;
     if (seen) return { created: [], skipped: [], duplicate: true };

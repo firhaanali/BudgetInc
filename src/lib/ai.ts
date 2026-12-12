@@ -60,9 +60,7 @@ service, not the subtotal), merchant = store name, note = what was bought in a f
 date/time if readable, account from the printed payment method (cash/tunai -> "Cash", QRIS/debit/card -> null unless
 the bank or wallet is named). If the photo is not a receipt or the total is unreadable, return {"transactions":[]}.`;
 
-// image is an optional receipt photo as a JPEG data URL
-export async function parseWithAI(input: string, now: Date, accounts: string[], salaryAccount: string, image?: string): Promise<ParsedTx[]> {
-  const nowWib = toWibInput(now) + "+07:00";
+async function askModel(system: string, text: string, image: string | undefined, timeoutMs: number): Promise<Record<string, unknown>> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -75,24 +73,75 @@ export async function parseWithAI(input: string, now: Date, accounts: string[], 
       temperature: 0,
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: `Current time: ${nowWib}\nUser accounts: ${JSON.stringify(accounts)}\nSalary account: ${JSON.stringify(salaryAccount)}\n\nInput:\n${input}` },
-            ...(image ? [{ type: "image_url", image_url: { url: image } }] : []),
-          ],
-        },
+        { role: "system", content: system },
+        { role: "user", content: [{ type: "text", text }, ...(image ? [{ type: "image_url", image_url: { url: image } }] : [])] },
       ],
     }),
-    signal: AbortSignal.timeout(image ? 45_000 : 30_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`OpenRouter error ${res.status}: ${(await res.text()).slice(0, 300)}`);
-
   const data = await res.json();
   const content: string = data.choices?.[0]?.message?.content ?? "";
-  const json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ""));
-  return normalizeParsed(Array.isArray(json?.transactions) ? json.transactions : [], now);
+  return JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, "")) ?? {};
+}
+
+// image is an optional receipt photo as a JPEG data URL
+export async function parseWithAI(input: string, now: Date, accounts: string[], salaryAccount: string, image?: string): Promise<ParsedTx[]> {
+  const nowWib = toWibInput(now) + "+07:00";
+  const text = `Current time: ${nowWib}\nUser accounts: ${JSON.stringify(accounts)}\nSalary account: ${JSON.stringify(salaryAccount)}\n\nInput:\n${input}`;
+  const json = await askModel(SYSTEM_PROMPT, text, image, image ? 45_000 : 30_000);
+  return normalizeParsed(Array.isArray(json.transactions) ? json.transactions : [], now);
+}
+
+const RECEIPT_PROMPT = `You read a photo of an Indonesian restaurant or shop receipt line by line.
+Return ONLY JSON: {"merchant","occurred_at","items":[{"name","qty","price"}],"service","tax","discount","total"}
+- items: every ordered line in printed order. name as printed, qty an integer, price the price of ONE unit in rupiah.
+  Free items priced 0 stay in the list with price 0.
+- service: service charge in rupiah, 0 if none. tax: PB1/PPN/tax in rupiah, 0 if none.
+- discount: total of all discounts and vouchers as a positive number, 0 if none. Rounding added to the bill counts as service.
+- total: the grand total printed on the receipt.
+- merchant: store name if printed, else null. occurred_at: printed date and time as ISO 8601 with +07:00, else null.
+Amounts like "94.000" are 94000. If the photo is not a receipt, return {"items":[]}.`;
+
+export type ReceiptItem = { name: string; qty: number; price: number };
+export type Receipt = {
+  merchant: string | null;
+  occurred_at: Date | null;
+  items: ReceiptItem[];
+  service: number;
+  tax: number;
+  discount: number;
+  total: number;
+};
+
+export async function readReceiptItems(image: string, now: Date): Promise<Receipt> {
+  return normalizeReceipt(await askModel(RECEIPT_PROMPT, `Current time: ${toWibInput(now)}+07:00`, image, 60_000), now);
+}
+
+const MAX_ITEMS = 40;
+
+// Keeps sane quantities and prices so a misread line cannot blow up the split
+export function normalizeReceipt(json: Record<string, unknown>, now: Date): Receipt {
+  const money = (v: unknown) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const items = (Array.isArray(json.items) ? json.items : []).slice(0, MAX_ITEMS).flatMap((raw) => {
+    const it = raw as Record<string, unknown>;
+    const name = typeof it.name === "string" ? it.name.trim().slice(0, 60) : "";
+    const qty = Math.min(20, Math.max(1, Math.round(Number(it.qty)) || 1));
+    return name ? [{ name, qty, price: money(it.price) }] : [];
+  });
+  const [parsed] = normalizeParsed([{ type: "expense", amount: 1, merchant: json.merchant, occurred_at: json.occurred_at }], now);
+  return {
+    merchant: parsed.merchant,
+    occurred_at: parsed.occurred_at,
+    items,
+    service: money(json.service),
+    tax: money(json.tax),
+    discount: money(json.discount),
+    total: money(json.total),
+  };
 }
 
 // Drops bad amounts, unknown categories and future dates from the model output

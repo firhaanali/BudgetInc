@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
-import { ingest } from "@/lib/ingest";
+import { ingest, receiptKey } from "@/lib/ingest";
+import { readReceiptItems } from "@/lib/ai";
+import { ME, splitBill, toPortions, type SplitLine } from "@/lib/split";
 import { SESSION_COOKIE, isValidAccessKey, sessionCookie, sessionToken } from "@/lib/auth";
 import { requireSession } from "@/lib/session";
 import { EXPENSE_CATEGORIES, normalizeCategory, type TxType } from "@/lib/categories";
@@ -16,7 +18,7 @@ import { learnMerchant } from "@/lib/merchants";
 import { backupDatabase } from "@/lib/backup";
 import { creditNotice } from "@/lib/credit";
 import { getAccountBalances, getAccounts, resolveAccount } from "@/lib/accounts";
-import { fromWibInput } from "@/lib/format";
+import { fromWibInput, toWibInput } from "@/lib/format";
 import { periodOf } from "@/lib/time";
 import { getSettings } from "@/lib/settings";
 import { linkPayment } from "@/lib/schedule";
@@ -450,4 +452,141 @@ export async function createBackupNow(): Promise<FormState> {
     console.error("backup failed", err);
     return { message: "Gagal membuat cadangan, coba lagi" };
   }
+}
+
+export type ReceiptDraft = {
+  key: string;
+  merchant: string | null;
+  occurred_at: string;
+  lines: SplitLine[];
+  free: number;
+  service: number;
+  tax: number;
+  discount: number;
+  total: number;
+  friends: string[];
+  accounts: string[];
+};
+
+// Reads every line of a shared bill so the user can say who ordered what. Nothing is saved yet
+export async function readReceipt(image: string): Promise<{ draft?: ReceiptDraft; message?: string }> {
+  await requireSession();
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_RECEIPT_CHARS) {
+    return { message: "Foto tidak bisa dibaca, coba ambil ulang" };
+  }
+  const key = receiptKey(image);
+  const [seen] = await sql`select 1 from transactions where dedupe_key like ${key + ":%"} limit 1`;
+  if (seen) return { message: "Struk ini sudah pernah dicatat" };
+  try {
+    const now = new Date();
+    const [r, balances] = await Promise.all([readReceiptItems(image, now), getAccountBalances()]);
+    const lines = toPortions(r.items);
+    if (!lines.some((l) => l.price > 0)) return { message: "Item di struk tidak terbaca. Coba foto lebih dekat dan terang" };
+    const friends = [...new Set(balances.filter((a) => a.kind === "owe" || a.kind === "owed").map((a) => a.name.replace(/^(utang|piutang)\s+/i, "")))];
+    return {
+      draft: {
+        key,
+        merchant: r.merchant,
+        occurred_at: toWibInput(r.occurred_at ?? now),
+        lines: lines.filter((l) => l.price > 0),
+        free: lines.filter((l) => l.price === 0).length,
+        service: r.service,
+        tax: r.tax,
+        discount: r.discount,
+        total: r.total,
+        friends,
+        accounts: balances.filter((a) => a.kind === "cash" || a.kind === "credit").map((a) => a.name),
+      },
+    };
+  } catch (err) {
+    console.error("readReceipt failed", err);
+    return { message: "AI sedang tidak bisa dihubungi. Coba lagi" };
+  }
+}
+
+export type SplitInput = {
+  key: string;
+  merchant: string;
+  note: string;
+  category: string;
+  occurred_at: string;
+  payer: string;
+  account: string;
+  lines: SplitLine[];
+  service: number;
+  tax: number;
+  discount: number;
+};
+
+const MAX_LINES = 200;
+const wholeRupiah = (v: unknown, max = 100_000_000) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : null);
+const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+
+// Saves a shared bill. The user's share is spending, and what friends owe or what the user owes a friend becomes a debt
+export async function saveSplit(input: SplitInput): Promise<FormState> {
+  await requireSession();
+  if (!/^receipt:[0-9a-f]{32}$/.test(input.key)) return { message: "Foto struk tidak dikenali, ulangi dari awal" };
+  const name = (p: unknown) => (p === ME ? ME : personName(String(p ?? "")));
+  const lines: SplitLine[] = [];
+  for (const l of Array.isArray(input.lines) ? input.lines.slice(0, MAX_LINES) : []) {
+    const price = wholeRupiah(l?.price);
+    const people = [...new Set((Array.isArray(l?.people) ? l.people : []).map(name).filter(Boolean))];
+    if (price === null) return { message: "Ada harga item yang tidak valid" };
+    if (price > 0 && !people.length) return { message: "Pilih siapa yang memesan setiap item" };
+    if (price > 0) lines.push({ name: String(l.name ?? "").slice(0, 60), price, people });
+  }
+  const extras = { service: wholeRupiah(input.service), tax: wholeRupiah(input.tax), discount: wholeRupiah(input.discount) };
+  if (extras.service === null || extras.tax === null || extras.discount === null) return { message: "Service, pajak atau diskon tidak valid" };
+  const { total, shares } = splitBill(lines, extras as { service: number; tax: number; discount: number });
+  if (!total) return { message: "Total struk masih nol" };
+
+  const [seen] = await sql`select 1 from transactions where dedupe_key like ${input.key + ":%"} limit 1`;
+  if (seen) return { message: "Struk ini sudah pernah dicatat" };
+
+  const payer = name(input.payer);
+  const mine = shares.get(ME) ?? 0;
+  const friends = [...shares].filter(([p, v]) => p !== ME && v > 0);
+  const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.occurred_at) ? fromWibInput(input.occurred_at) : new Date();
+  const merchant = String(input.merchant ?? "").trim().slice(0, 80) || null;
+  const note = String(input.note ?? "").trim().slice(0, 80) || null;
+  const category = normalizeCategory("expense", input.category);
+  const balances = await getAccountBalances();
+  const accounts = balances.map((a) => a.name);
+  const base = { merchant, category, needs_review: false, source: "manual", occurred_at: at };
+  const rows: Record<string, unknown>[] = [];
+
+  if (payer === ME) {
+    const from = balances.find((a) => a.name === input.account && (a.kind === "cash" || a.kind === "credit"));
+    if (!from) return { message: "Pilih rekening yang dipakai membayar" };
+    if (mine) rows.push({ ...base, type: "expense", amount: mine, note, account: from.name, to_account: null, dedupe_key: `${input.key}:me` });
+    for (const [friend, amount] of friends) {
+      const debt = await resolveAccount(`Piutang ${friend}`, accounts);
+      if (!debt) return { message: "Rekening sudah 20, hapus yang tidak terpakai dulu" };
+      rows.push({
+        ...base, type: "transfer", amount, category: "Pindah Dana", merchant: null,
+        note: `Bayarin ${friend}${note ? ` ${note}` : ""}`, account: from.name, to_account: debt, dedupe_key: `${input.key}:${friend}`,
+      });
+    }
+  } else {
+    if (!payer) return { message: "Pilih siapa yang membayar" };
+    // A friend paid, so it is spending now and cash leaves only when the user pays them back
+    const debt = await resolveAccount(`Utang ${payer}`, accounts);
+    if (!debt) return { message: "Rekening sudah 20, hapus yang tidak terpakai dulu" };
+    if (mine) rows.push({ ...base, type: "expense", amount: mine, note, account: debt, to_account: null, dedupe_key: `${input.key}:me` });
+  }
+  if (!rows.length) return { message: "Tidak ada bagian yang perlu dicatat" };
+
+  await sql.begin(async (t) => {
+    for (const row of rows) await t`insert into transactions ${t(row)} on conflict (dedupe_key) do nothing`;
+  });
+  after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
+  revalidatePath("/", "layout");
+
+  if (payer !== ME) {
+    const others = friends.filter(([p]) => p !== payer).map(([p]) => p);
+    return { ok: true, message: `Bagian Anda ${rp(mine)} dicatat sebagai utang ke ${payer}${others.length ? `. Bagian ${others.join(" dan ")} urusan mereka dengan ${payer}` : ""}` };
+  }
+  const owed = friends.map(([p, v]) => `${p} ${rp(v)}`).join(", ");
+  const credit = await creditNotice(rows.map((r) => ({ type: String(r.type), account: String(r.account), occurred_at: at })));
+  return { ok: true, message: `Bagian Anda ${rp(mine)}${owed ? `. Piutang: ${owed}` : ""}${credit}` };
 }

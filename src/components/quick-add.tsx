@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
-import { quickAdd, scanReceipt, type FormState } from "@/app/actions";
+import { quickAdd, readReceipt, scanReceipt, type FormState, type ReceiptDraft } from "@/app/actions";
 import { dequeue, enqueue, newNote, readQueue, subscribeQueue, type QueuedNote } from "@/lib/note-queue";
 import { Icon } from "./icons";
+import { SplitBill } from "./split-bill";
 
 const MAX_SIDE = 1600;
 
@@ -25,6 +26,9 @@ export function QuickAdd() {
   const [photoState, setPhotoState] = useState<FormState>(undefined);
   const [photoPending, startPhoto] = useTransition();
   const [last, setLast] = useState<"text" | "photo">("text");
+  // A photo waits here until the user says whether the bill was only theirs or shared
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ReceiptDraft | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const flushing = useRef(false);
@@ -104,24 +108,52 @@ export function QuickAdd() {
     });
   };
 
+  const photoFailed = () =>
+    setPhotoState({ message: navigator.onLine ? "Foto tidak bisa dibuka, coba lagi" : "Foto struk butuh sinyal. Coba lagi saat online" });
+
   const onPhoto = (file: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = "";
     if (!file) return;
     setLast("photo");
+    setPhotoState(undefined);
     startPhoto(async () => {
       try {
-        const image = await shrink(file);
+        setPhoto(await shrink(file));
+      } catch {
+        photoFailed();
+      }
+    });
+  };
+
+  const scanAlone = (image: string) => {
+    setPhoto(null);
+    startPhoto(async () => {
+      try {
         const note = (formRef.current?.elements.namedItem("text") as HTMLInputElement | null)?.value ?? "";
         const result = await scanReceipt(image, note);
         setPhotoState(result);
         if (result?.ok) formRef.current?.reset();
       } catch {
-        setPhotoState({ message: navigator.onLine ? "Foto tidak bisa dibuka, coba lagi" : "Foto struk butuh sinyal. Coba lagi saat online" });
+        photoFailed();
       }
-      if (fileRef.current) fileRef.current.value = "";
+    });
+  };
+
+  const scanShared = (image: string) => {
+    setPhoto(null);
+    startPhoto(async () => {
+      try {
+        const r = await readReceipt(image);
+        if (r.draft) setDraft(r.draft);
+        else setPhotoState({ message: r.message });
+      } catch {
+        photoFailed();
+      }
     });
   };
 
   return (
+    <>
     <form ref={formRef} onSubmit={onSubmit}>
       <div className="relative">
         <button
@@ -151,6 +183,16 @@ export function QuickAdd() {
           {pending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name="send" />}
         </button>
       </div>
+      {photo && !pending && (
+        <div className="mt-2 flex items-center gap-2 px-1 text-sm">
+          <span className="text-muted">Struk ini</span>
+          <button type="button" className="chip" onClick={() => scanAlone(photo)}>Sendiri</button>
+          <button type="button" className="chip" onClick={() => scanShared(photo)}>Bareng teman</button>
+          <button type="button" aria-label="Batal" className="ml-auto text-muted" onClick={() => setPhoto(null)}>
+            <Icon name="close" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
       {waiting > 0 && !pending && (
         <p className="mt-2 flex items-center gap-1.5 px-1 text-sm text-muted" role="status">
           <span className="h-1.5 w-1.5 rounded-full bg-muted" />
@@ -161,5 +203,15 @@ export function QuickAdd() {
         <p className={`mt-2 px-1 text-sm ${state.ok ? "text-income" : "text-expense"}`} role="status">{state.message}</p>
       )}
     </form>
+    {draft && (
+      <SplitBill
+        draft={draft}
+        onDone={(result) => {
+          setDraft(null);
+          if (result) setPhotoState(result);
+        }}
+      />
+    )}
+    </>
   );
 }

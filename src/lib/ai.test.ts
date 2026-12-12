@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeParsed } from "./ai";
+import { normalizeParsed, normalizeReceipt } from "./ai";
 
 const now = new Date("2026-11-29T13:00:00Z");
 
@@ -40,5 +40,33 @@ describe("normalizeParsed", () => {
     const [t] = normalizeParsed([{ type: "expense", amount: 1, merchant: 42, note: `  ${"x".repeat(200)}  ` }], now);
     expect(t.merchant).toBeNull();
     expect(t.note).toHaveLength(120);
+  });
+});
+
+describe("normalizeReceipt", () => {
+  it("keeps items with sane quantities and drops nameless lines", () => {
+    const r = normalizeReceipt(
+      {
+        merchant: "Kedai",
+        occurred_at: "2026-11-28T14:19:00+07:00",
+        items: [{ name: "Infused Water", qty: 2, price: "9000" }, { name: "Free Puding", qty: 2, price: 0 }, { name: "", qty: 1, price: 5000 }, { name: "Ocha", qty: 0, price: -1 }],
+        service: 19950,
+        tax: "41895",
+        discount: null,
+        total: 460845,
+      },
+      now,
+    );
+    expect(r.items).toEqual([
+      { name: "Infused Water", qty: 2, price: 9000 },
+      { name: "Free Puding", qty: 2, price: 0 },
+      { name: "Ocha", qty: 1, price: 0 },
+    ]);
+    expect(r).toMatchObject({ merchant: "Kedai", service: 19950, tax: 41895, discount: 0, total: 460845 });
+    expect(r.occurred_at?.toISOString()).toBe("2026-11-28T07:19:00.000Z");
+  });
+
+  it("returns an empty receipt for anything else", () => {
+    expect(normalizeReceipt({}, now)).toMatchObject({ items: [], total: 0, merchant: null, occurred_at: null });
   });
 });
