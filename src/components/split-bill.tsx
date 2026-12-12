@@ -4,7 +4,9 @@ import { useState, useTransition } from "react";
 import { saveSplit, type FormState, type ReceiptDraft } from "@/app/actions";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { formatRp } from "@/lib/format";
-import { ME, label, shareText, splitBill, type SplitLine } from "@/lib/split";
+import { ME, itemsOf, label, shareText, splitBill, type SplitLine } from "@/lib/split";
+import { billMessage } from "@/lib/whatsapp";
+import { WhatsAppSend } from "./whatsapp-send";
 
 const digits = (v: string) => Number(v.replace(/\D/g, "")) || 0;
 const shortDate = (v: string) => new Date(`${v}:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
@@ -17,7 +19,7 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
   const [extras, setExtras] = useState({ service: draft.service, tax: draft.tax, discount: draft.discount });
   const [payer, setPayer] = useState(ME);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<{ state: FormState; text: string } | null>(null);
+  const [saved, setSaved] = useState<{ state: FormState; text: string; personal: { person: string; phone: string | null; text: string }[] } | null>(null);
   const [pending, start] = useTransition();
 
   const { subtotal, total, shares } = splitBill(lines, extras);
@@ -59,7 +61,15 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
       });
       if (!r?.ok) return setError(r?.message ?? "Gagal menyimpan, coba lagi");
       const place = String(form.get("merchant") ?? "").trim();
-      setSaved({ state: r, text: shareText({ place, date: shortDate(draft.occurred_at), lines, shares, total, payer }) });
+      const date = shortDate(draft.occurred_at);
+      const friendPaid = payer !== ME;
+      // Each friend gets only their own order. When a friend paid, they get the user's order instead
+      const personal = (r.contacts ?? []).map((c) => {
+        const who = friendPaid ? ME : people.find((p) => p.toLowerCase() === c.person.toLowerCase()) ?? c.person;
+        const share = shares.get(who) ?? 0;
+        return { person: c.person, phone: c.phone, text: billMessage({ person: c.person, place, date, items: itemsOf(lines, who), share, net: c.net, friendPaid }) };
+      });
+      setSaved({ state: r, text: shareText({ place, date, lines, shares, total, payer }), personal });
     });
   };
 
@@ -67,10 +77,19 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
     return (
       <div className="card mt-3 space-y-3">
         <p className="text-sm text-income">{saved.state?.message}</p>
-        <pre className="rounded-xl bg-soft p-3 font-sans text-xs whitespace-pre-wrap">{saved.text}</pre>
-        <a href={`https://wa.me/?text=${encodeURIComponent(saved.text)}`} target="_blank" rel="noopener noreferrer" className="btn flex w-full items-center justify-center">
-          Kirim ke WhatsApp
-        </a>
+        {saved.personal.map((p) => (
+          <div key={p.person} className="space-y-2 rounded-xl bg-soft p-3">
+            <pre className="font-sans text-xs whitespace-pre-wrap">{p.text}</pre>
+            <WhatsAppSend person={p.person} phone={p.phone} text={p.text} />
+          </div>
+        ))}
+        <details className="text-sm">
+          <summary className="cursor-pointer list-none text-accent">Kirim semua rincian ke grup</summary>
+          <pre className="mt-2 rounded-xl bg-soft p-3 font-sans text-xs whitespace-pre-wrap">{saved.text}</pre>
+          <a href={`https://wa.me/?text=${encodeURIComponent(saved.text)}`} target="_blank" rel="noopener noreferrer" className="btn-sm mt-2 flex w-full items-center justify-center">
+            Pilih grup di WhatsApp
+          </a>
+        </details>
         <button type="button" className="w-full py-2 text-sm text-muted" onClick={() => onDone(saved.state)}>Selesai</button>
       </div>
     );

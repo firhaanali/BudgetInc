@@ -39,14 +39,17 @@ export function toPortions(items: { name: string; qty: number; price: number }[]
   );
 }
 
+// What one person ordered, by name without the portion count, marking portions they shared
+export const itemsOf = (lines: SplitLine[], person: string) =>
+  lines
+    .filter((l) => l.people.includes(person))
+    .map((l) => l.name.replace(/ \(\d+\/\d+\)$/, "") + (l.people.length > 1 ? ` (bagi ${l.people.length})` : ""));
+
 // The message friends get on WhatsApp: who ordered what and how much each pays
 export function shareText(o: { place: string; date: string; lines: SplitLine[]; shares: Map<string, number>; total: number; payer: string }) {
   // Friends first, since the message is for them
   const rows = [...o.shares].sort(([a], [b]) => Number(a === ME) - Number(b === ME)).map(([p, v]) => {
-    const items = o.lines
-      .filter((l) => l.people.includes(p))
-      .map((l) => l.name.replace(/ \(\d+\/\d+\)$/, "") + (l.people.length > 1 ? ` (bagi ${l.people.length})` : ""));
-    return `• ${label(p)}: ${items.join(", ")} = *${formatRp(v)}*`;
+    return `• ${label(p)}: ${itemsOf(o.lines, p).join(", ")} = *${formatRp(v)}*`;
   });
   const paid = o.payer === ME ? "Sudah saya bayar dulu ya" : `Dibayar ${o.payer} dulu`;
   return [`Patungan ${o.place ? `${o.place}, ` : ""}${o.date}`, ...rows, `Total ${formatRp(o.total)}, sudah termasuk service dan pajak. ${paid}`].join("\n");

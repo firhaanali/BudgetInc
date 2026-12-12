@@ -11,6 +11,7 @@ export type FriendDebt = {
   owed: number;
   owe: number;
   entries: DebtEntry[];
+  phone?: string | null;
 };
 
 export const personOf = (account: string) => account.replace(/^(utang|piutang)\s+/i, "");
@@ -49,12 +50,21 @@ export function friendLedger(accounts: DebtAccount[], txs: DebtTx[]): FriendDebt
   return [...people.values()].filter((f) => f.net !== 0 || (f.owed > 0 && f.owe > 0));
 }
 
+// Saved WhatsApp numbers by lowercased friend name
+export async function getPhones(): Promise<Map<string, string>> {
+  const rows = await sql<{ key: string; phone: string }[]>`select key, phone from friends`;
+  return new Map(rows.map((r) => [r.key, r.phone]));
+}
+
 export async function getFriendDebts(): Promise<FriendDebt[]> {
   const accounts = await sql<DebtAccount[]>`select name, kind from accounts where kind in ('owe', 'owed')`;
   if (!accounts.length) return [];
   const names = accounts.map((a) => a.name);
-  const txs = await sql<DebtTx[]>`
-    select amount, note, merchant, account, to_account, occurred_at from transactions
-    where account in ${sql(names)} or to_account in ${sql(names)}`;
-  return friendLedger(accounts, txs);
+  const [txs, phones] = await Promise.all([
+    sql<DebtTx[]>`
+      select amount, note, merchant, account, to_account, occurred_at from transactions
+      where account in ${sql(names)} or to_account in ${sql(names)}`,
+    getPhones(),
+  ]);
+  return friendLedger(accounts, txs).map((f) => ({ ...f, phone: phones.get(f.person.toLowerCase()) ?? null }));
 }

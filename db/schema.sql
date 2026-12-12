@@ -126,3 +126,11 @@ do $$ begin
     update recurring r set autopay = true from accounts a where a.name = r.account and a.kind = 'credit';
   end if;
 end $$;
+
+-- WhatsApp number of a friend, keyed by their lowercased name, so bills can go straight to their chat
+create table if not exists friends (
+  key text primary key,
+  name text not null,
+  phone text not null check (phone ~ '^62[0-9]{8,13}$'),
+  updated_at timestamptz not null default now()
+);

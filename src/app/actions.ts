@@ -7,6 +7,8 @@ import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { ingest, receiptKey } from "@/lib/ingest";
 import { readReceiptItems } from "@/lib/ai";
+import { getFriendDebts } from "@/lib/debts";
+import { normalizePhone } from "@/lib/whatsapp";
 import { ME, splitBill, toPortions, type SplitLine } from "@/lib/split";
 import { SESSION_COOKIE, isValidAccessKey, sessionCookie, sessionToken } from "@/lib/auth";
 import { requireSession } from "@/lib/session";
@@ -539,8 +541,11 @@ const MAX_LINES = 200;
 const wholeRupiah = (v: unknown, max = 100_000_000) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : null);
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
+export type Contact = { person: string; phone: string | null; net: number };
+export type SplitResult = FormState & { contacts?: Contact[] };
+
 // Saves a shared bill. The user's share is spending, and what friends owe or what the user owes a friend becomes a debt
-export async function saveSplit(input: SplitInput): Promise<FormState> {
+export async function saveSplit(input: SplitInput): Promise<SplitResult> {
   await requireSession();
   if (!/^receipt:[0-9a-f]{32}$/.test(input.key)) return { message: "Foto struk tidak dikenali, ulangi dari awal" };
   const name = (p: unknown) => (p === ME ? ME : personName(String(p ?? "")));
@@ -599,11 +604,35 @@ export async function saveSplit(input: SplitInput): Promise<FormState> {
   after(() => checkBudgetAlerts().catch((err) => console.error("budget alert failed", err)));
   revalidatePath("/", "layout");
 
+  // Who to message next: the friends who owe the user, or the friend who paid
+  const ledger = await getFriendDebts();
+  const contact = (person: string): Contact => {
+    const f = ledger.find((d) => d.person.toLowerCase() === person.toLowerCase());
+    return { person, phone: f?.phone ?? null, net: f?.net ?? 0 };
+  };
   if (payer !== ME) {
     const others = friends.filter(([p]) => p !== payer).map(([p]) => p);
-    return { ok: true, message: `Bagian Anda ${rp(mine)} dicatat sebagai utang ke ${payer}${others.length ? `. Bagian ${others.join(" dan ")} urusan mereka dengan ${payer}` : ""}` };
+    return {
+      ok: true,
+      message: `Bagian Anda ${rp(mine)} dicatat sebagai utang ke ${payer}${others.length ? `. Bagian ${others.join(" dan ")} urusan mereka dengan ${payer}` : ""}`,
+      contacts: [contact(payer)],
+    };
   }
   const owed = friends.map(([p, v]) => `${p} ${rp(v)}`).join(", ");
   const credit = await creditNotice(rows.map((r) => ({ type: String(r.type), account: String(r.account), occurred_at: at })));
-  return { ok: true, message: `Bagian Anda ${rp(mine)}${owed ? `. Piutang: ${owed}` : ""}${credit}` };
+  return { ok: true, message: `Bagian Anda ${rp(mine)}${owed ? `. Piutang: ${owed}` : ""}${credit}`, contacts: friends.map(([p]) => contact(p)) };
+}
+
+// Keeps a friend's WhatsApp number so bills can open their chat directly
+export async function saveFriendPhone(person: string, raw: string): Promise<FormState & { phone?: string }> {
+  await requireSession();
+  const name = personName(person);
+  const phone = normalizePhone(raw);
+  if (!name) return { message: "Nama teman tidak valid" };
+  if (!phone) return { message: "Nomor tidak valid, contoh 0812 3456 7890" };
+  await sql`
+    insert into friends (key, name, phone) values (${name.toLowerCase()}, ${name}, ${phone})
+    on conflict (key) do update set name = excluded.name, phone = excluded.phone, updated_at = now()`;
+  revalidatePath("/rencana");
+  return { ok: true, message: "Nomor disimpan", phone };
 }

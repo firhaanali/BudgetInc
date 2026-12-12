@@ -5,9 +5,11 @@ import { addDebt, settleDebt } from "@/app/actions";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { formatRp } from "@/lib/format";
 import { Icon } from "./icons";
+import { WhatsAppSend } from "./whatsapp-send";
+import { debtMessage } from "@/lib/whatsapp";
 
 type Entry = { at: Date; note: string; amount: number };
-type Friend = { person: string; net: number; owed: number; owe: number; entries: Entry[] };
+type Friend = { person: string; net: number; owed: number; owe: number; entries: Entry[]; phone?: string | null };
 
 const day = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
 
@@ -61,6 +63,7 @@ function DebtRow({ debt, cash }: { debt: Friend; cash: string[] }) {
             </li>
           ))}
         </ul>
+        <WhatsAppSend person={debt.person} phone={debt.phone ?? null} text={debtMessage(debt)} />
         {both && (
           <p className="text-xs text-muted">
             {debt.person} berutang {formatRp(debt.owed)}, Anda berutang {formatRp(debt.owe)}. Saat dilunasi, keduanya dipotong dulu, jadi yang dibayar hanya selisihnya
