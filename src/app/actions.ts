@@ -586,7 +586,7 @@ export async function saveSplit(input: SplitInput): Promise<SplitResult> {
       if (!debt) return { message: "Rekening sudah 20, hapus yang tidak terpakai dulu" };
       rows.push({
         ...base, type: "transfer", amount, category: "Pindah Dana", merchant: null,
-        note: `Bayarin ${friend}${note ? ` ${note}` : ""}`, account: from.name, to_account: debt, dedupe_key: `${input.key}:${friend}`,
+        note: note ?? merchant ?? "Patungan", account: from.name, to_account: debt, dedupe_key: `${input.key}:${friend}`,
       });
     }
   } else {

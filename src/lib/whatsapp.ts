@@ -1,4 +1,5 @@
 import { formatRp } from "./format";
+import type { Breakdown } from "./split";
 
 // Indonesian numbers in any common form become 62xxxxxxxxx, the form wa.me expects
 export function normalizePhone(raw: string): string | null {
@@ -15,16 +16,34 @@ const day = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "n
 
 const heading = (place: string, date: string) => [place, date].filter(Boolean).join(", ");
 
-// One person's part of a shared bill, plus everything still open when that is more than this bill
-export function billMessage(o: { place: string; date: string; items: string[]; share: number; net: number; friendPaid: boolean }) {
-  const lines = [heading(o.place, o.date), ...o.items.map((i) => `• ${i}`), `Total *${formatRp(o.share)}* (termasuk service & pajak)`];
-  if (!o.friendPaid && o.net > o.share) lines.push(`Semua yang belum dibayar *${formatRp(o.net)}*`);
+// One person's part of a shared bill with the price of each item and their part of each fee,
+// plus everything still open when that is more than this bill
+export function billMessage(o: { place: string; date: string; breakdown: Breakdown; net: number; friendPaid: boolean }) {
+  const b = o.breakdown;
+  const pct = (r: number | null) => (r === null ? "" : ` ${String(r).replace(".", ",")}%`);
+  const lines = [
+    heading(o.place, o.date),
+    ...b.items.map((i) => `• ${i.name}: ${formatRp(i.amount)}`),
+    ...(b.service ? [`Service${pct(b.serviceRate)}: ${formatRp(b.service)}`] : []),
+    ...(b.tax ? [`Pajak${pct(b.taxRate)}: ${formatRp(b.tax)}`] : []),
+    ...(b.discount ? [`Diskon: −${formatRp(b.discount)}`] : []),
+    `Total *${formatRp(b.total)}*`,
+  ];
+  if (!o.friendPaid && o.net > b.total) lines.push(`Semua yang belum dibayar *${formatRp(o.net)}*`);
   return lines.join("\n");
+}
+
+// Notes written from the user's side ("Bayarin Rheza makan") read oddly to the friend, so only what it was for stays
+export function forFriend(note: string) {
+  const what = note.replace(/^bayarin\s+\S+\s*/i, "").replace(/^dipinjam\s+\S+\s*/i, "Pinjam ").trim();
+  return what ? what[0].toUpperCase() + what.slice(1) : "Patungan";
 }
 
 // Everything open with one friend since it was last settled. Positive amounts are what they owe
 export function debtMessage(o: { net: number; entries: { at: Date; note: string; amount: number }[] }) {
-  const rows = o.entries.map((e) => `• ${day.format(e.at)} ${e.note}${e.amount < 0 ? " (kamu yang bayar)" : ""}: ${e.amount < 0 ? "−" : ""}${formatRp(Math.abs(e.amount))}`);
+  const rows = o.entries.map(
+    (e) => `• ${day.format(e.at)} ${forFriend(e.note)}${e.amount < 0 ? " (kamu yang bayar)" : ""}: ${e.amount < 0 ? "−" : ""}${formatRp(Math.abs(e.amount))}`,
+  );
   const end = o.net > 0 ? `Total *${formatRp(o.net)}*` : o.net < 0 ? `Total aku ke kamu *${formatRp(-o.net)}*` : "Impas";
   return [...rows, end].join("\n");
 }

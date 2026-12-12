@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { saveSplit, type FormState, type ReceiptDraft } from "@/app/actions";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { formatRp } from "@/lib/format";
-import { ME, itemsOf, label, shareText, splitBill, type SplitLine } from "@/lib/split";
+import { ME, breakdownOf, label, shareText, splitBill, type SplitLine } from "@/lib/split";
 import { billMessage } from "@/lib/whatsapp";
 import { WhatsAppSend } from "./whatsapp-send";
 
@@ -67,7 +67,7 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
       const personal = (r.contacts ?? []).map((c) => {
         const who = friendPaid ? ME : people.find((p) => p.toLowerCase() === c.person.toLowerCase()) ?? c.person;
         const share = shares.get(who) ?? 0;
-        return { person: c.person, phone: c.phone, text: billMessage({ place, date, items: itemsOf(lines, who), share, net: c.net, friendPaid }) };
+        return { person: c.person, phone: c.phone, text: billMessage({ place, date, breakdown: breakdownOf(lines, extras, who, share), net: c.net, friendPaid }) };
       });
       setSaved({ state: r, text: shareText({ place, date, lines, shares, total, payer }), personal });
     });

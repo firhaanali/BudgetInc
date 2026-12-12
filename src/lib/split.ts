@@ -39,11 +39,51 @@ export function toPortions(items: { name: string; qty: number; price: number }[]
   );
 }
 
+const itemName = (l: SplitLine) => l.name.replace(/ \(\d+\/\d+\)$/, "") + (l.people.length > 1 ? ` (bagi ${l.people.length})` : "");
+
 // What one person ordered, by name without the portion count, marking portions they shared
-export const itemsOf = (lines: SplitLine[], person: string) =>
-  lines
-    .filter((l) => l.people.includes(person))
-    .map((l) => l.name.replace(/ \(\d+\/\d+\)$/, "") + (l.people.length > 1 ? ` (bagi ${l.people.length})` : ""));
+export const itemsOf = (lines: SplitLine[], person: string) => lines.filter((l) => l.people.includes(person)).map(itemName);
+
+// A fee as a percentage when it is a round one like 5 or 10, tried on the bases restaurants use
+function feeRate(fee: number, bases: number[]) {
+  for (const base of bases) {
+    if (!fee || base <= 0) continue;
+    const r = Math.round(((fee / base) * 100) * 2) / 2;
+    if (Math.abs((fee / base) * 100 - r) < 0.05) return r;
+  }
+  return null;
+}
+
+export type Breakdown = {
+  items: { name: string; amount: number }[];
+  service: number;
+  tax: number;
+  discount: number;
+  serviceRate: number | null;
+  taxRate: number | null;
+  total: number;
+};
+
+// One person's lines and their part of each fee, rounded so everything adds up to their share
+export function breakdownOf(lines: SplitLine[], extras: Extras, person: string, share: number): Breakdown {
+  const subtotal = lines.reduce((s, l) => s + l.price, 0);
+  const mine = lines.filter((l) => l.people.includes(person));
+  const items = mine.map((l) => ({ name: itemName(l), amount: Math.round(l.price / l.people.length) }));
+  const own = mine.reduce((s, l) => s + l.price / l.people.length, 0);
+  const part = (v: number) => (subtotal ? Math.round((v * own) / subtotal) : 0);
+  const b = { service: part(extras.service), tax: part(extras.tax), discount: part(extras.discount) };
+  const diff = share - (items.reduce((s, i) => s + i.amount, 0) + b.service + b.tax - b.discount);
+  if (b.tax) b.tax += diff;
+  else if (b.service) b.service += diff;
+  else if (items.length) items[items.length - 1].amount += diff;
+  return {
+    items,
+    ...b,
+    serviceRate: feeRate(extras.service, [subtotal]),
+    taxRate: feeRate(extras.tax, [subtotal + extras.service - extras.discount, subtotal + extras.service, subtotal]),
+    total: share,
+  };
+}
 
 // The message friends get on WhatsApp: who ordered what and how much each pays
 export function shareText(o: { place: string; date: string; lines: SplitLine[]; shares: Map<string, number>; total: number; payer: string }) {
