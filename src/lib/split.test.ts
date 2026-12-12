@@ -59,7 +59,7 @@ describe("toPortions", () => {
 describe("shareText", () => {
   it("lists each friend's order and share, the user last", () => {
     const { total, shares } = splitBill(lines, extras);
-    const text = shareText({ place: "", date: "12 Des", lines, shares, total, payer: ME });
+    const text = shareText({ title: "", date: "12 Des", lines, shares, total, payer: ME });
     expect(text.replace(/\u00a0/g, " ").split("\n")).toEqual([
       "12 Des",
       "• Rheza: NIKU Truffle L, Infused Water = *Rp 118.965*",

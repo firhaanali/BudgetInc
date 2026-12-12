@@ -70,3 +70,12 @@ describe("normalizeReceipt", () => {
     expect(normalizeReceipt({}, now)).toMatchObject({ items: [], total: 0, merchant: null, occurred_at: null });
   });
 });
+
+describe("receipt activity", () => {
+  it("keeps one short capitalised word for friends", () => {
+    expect(normalizeReceipt({ activity: "NGOPI!" }, now).activity).toBe("Ngopi");
+    expect(normalizeReceipt({ activity: "makan siang bareng teman" }, now).activity).toBe("Makan siang");
+    expect(normalizeReceipt({ activity: 42 }, now).activity).toBeNull();
+    expect(normalizeReceipt({ activity: "  ...  " }, now).activity).toBeNull();
+  });
+});

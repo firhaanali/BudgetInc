@@ -476,6 +476,7 @@ export async function createBackupNow(): Promise<FormState> {
 export type ReceiptDraft = {
   key: string;
   merchant: string | null;
+  activity: string | null;
   occurred_at: string;
   lines: SplitLine[];
   free: number;
@@ -506,6 +507,7 @@ export async function readReceipt(image: string): Promise<{ draft?: ReceiptDraft
       draft: {
         key,
         merchant: r.merchant,
+        activity: r.activity,
         occurred_at: toWibInput(r.occurred_at ?? now),
         lines: lines.filter((l) => l.price > 0),
         free: lines.filter((l) => l.price === 0).length,

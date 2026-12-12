@@ -60,16 +60,17 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
         ...extras,
       });
       if (!r?.ok) return setError(r?.message ?? "Gagal menyimpan, coba lagi");
-      const place = String(form.get("merchant") ?? "").trim();
+      // Friends see what it was, like "Ngopi", and the full place stays in the user's own record
+      const title = String(form.get("note") ?? "").trim() || String(form.get("merchant") ?? "").trim();
       const date = shortDate(draft.occurred_at);
       const friendPaid = payer !== ME;
       // Each friend gets only their own order. When a friend paid, they get the user's order instead
       const personal = (r.contacts ?? []).map((c) => {
         const who = friendPaid ? ME : people.find((p) => p.toLowerCase() === c.person.toLowerCase()) ?? c.person;
         const share = shares.get(who) ?? 0;
-        return { person: c.person, phone: c.phone, text: billMessage({ place, date, breakdown: breakdownOf(lines, extras, who, share), net: c.net, open: c.open, friendPaid }) };
+        return { person: c.person, phone: c.phone, text: billMessage({ title, date, breakdown: breakdownOf(lines, extras, who, share), net: c.net, open: c.open, friendPaid }) };
       });
-      setSaved({ state: r, text: shareText({ place, date, lines, shares, total, payer }), personal });
+      setSaved({ state: r, text: shareText({ title, date, lines, shares, total, payer }), personal });
     });
   };
 
@@ -208,7 +209,7 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
           {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
       </div>
-      <input name="note" aria-label="Catatan" className="field" placeholder="Catatan, misal makan siang" maxLength={80} />
+      <input name="note" aria-label="Untuk apa" className="field" placeholder="Untuk apa, misal Ngopi atau Makan" defaultValue={draft.activity ?? ""} maxLength={80} />
 
       {error && <p className="text-sm text-expense">{error}</p>}
       <div className="flex gap-2">

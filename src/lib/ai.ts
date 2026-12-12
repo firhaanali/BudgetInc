@@ -94,18 +94,23 @@ export async function parseWithAI(input: string, now: Date, accounts: string[], 
 }
 
 const RECEIPT_PROMPT = `You read a photo of an Indonesian restaurant or shop receipt line by line.
-Return ONLY JSON: {"merchant","occurred_at","items":[{"name","qty","price"}],"service","tax","discount","total"}
+Return ONLY JSON: {"merchant","activity","occurred_at","items":[{"name","qty","price"}],"service","tax","discount","total"}
 - items: every ordered line in printed order. name as printed, qty an integer, price the price of ONE unit in rupiah.
   Free items priced 0 stay in the list with price 0.
 - service: service charge in rupiah, 0 if none. tax: PB1/PPN/tax in rupiah, 0 if none.
 - discount: total of all discounts and vouchers as a positive number, 0 if none. Rounding added to the bill counts as service.
 - total: the grand total printed on the receipt.
 - merchant: store name if printed, else null. occurred_at: printed date and time as ISO 8601 with +07:00, else null.
+- activity: what the outing was, as ONE short Indonesian word judged from the place and what was ordered:
+  coffee shop or cafe where mostly drinks were ordered -> "Ngopi"; restaurant or a meal -> "Makan";
+  snacks, dessert or bakery -> "Jajan"; supermarket or shop -> "Belanja"; cinema -> "Nonton"; else one fitting word.
 Amounts like "94.000" are 94000. If the photo is not a receipt, return {"items":[]}.`;
 
 export type ReceiptItem = { name: string; qty: number; price: number };
 export type Receipt = {
   merchant: string | null;
+  // One word for friends, like "Ngopi" or "Makan", so messages stay short
+  activity: string | null;
   occurred_at: Date | null;
   items: ReceiptItem[];
   service: number;
@@ -119,6 +124,11 @@ export async function readReceiptItems(image: string, now: Date): Promise<Receip
 }
 
 const MAX_ITEMS = 40;
+
+const activityLabel = (v: string) => {
+  const w = v.replace(/[^\p{L} ]/gu, "").trim().split(/\s+/).slice(0, 2).join(" ").slice(0, 20).toLowerCase();
+  return w[0].toUpperCase() + w.slice(1);
+};
 
 // Keeps sane quantities and prices so a misread line cannot blow up the split
 export function normalizeReceipt(json: Record<string, unknown>, now: Date): Receipt {
@@ -135,6 +145,7 @@ export function normalizeReceipt(json: Record<string, unknown>, now: Date): Rece
   const [parsed] = normalizeParsed([{ type: "expense", amount: 1, merchant: json.merchant, occurred_at: json.occurred_at }], now);
   return {
     merchant: parsed.merchant,
+    activity: typeof json.activity === "string" && /\p{L}/u.test(json.activity) ? activityLabel(json.activity) : null,
     occurred_at: parsed.occurred_at,
     items,
     service: money(json.service),

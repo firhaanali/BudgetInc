@@ -86,11 +86,11 @@ export function breakdownOf(lines: SplitLine[], extras: Extras, person: string, 
 }
 
 // The message friends get on WhatsApp: who ordered what and how much each pays
-export function shareText(o: { place: string; date: string; lines: SplitLine[]; shares: Map<string, number>; total: number; payer: string }) {
+export function shareText(o: { title: string; date: string; lines: SplitLine[]; shares: Map<string, number>; total: number; payer: string }) {
   // Friends first, since the message is for them
   const rows = [...o.shares].sort(([a], [b]) => Number(a === ME) - Number(b === ME)).map(([p, v]) => {
     return `• ${label(p)}: ${itemsOf(o.lines, p).join(", ")} = *${formatRp(v)}*`;
   });
   const paid = o.payer === ME ? "" : `, dibayar ${o.payer}`;
-  return [[o.place, o.date].filter(Boolean).join(", "), ...rows, `Total ${formatRp(o.total)} (termasuk service & pajak${paid})`].join("\n");
+  return [[o.title, o.date].filter(Boolean).join(", "), ...rows, `Total ${formatRp(o.total)} (termasuk service & pajak${paid})`].join("\n");
 }
