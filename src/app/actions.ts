@@ -370,42 +370,59 @@ export async function addDebt(_: FormState, form: FormData): Promise<FormState> 
   return { ok: true, message: owe ? `Utang ke ${person} dicatat` : `${person} berutang, dicatat` };
 }
 
+// Settles everything with one friend. What both owe each other is netted first, then only the difference moves as money
 export async function settleDebt(_: FormState, form: FormData): Promise<FormState> {
   await requireSession();
-  const name = str(form, "name");
+  const person = str(form, "person").toLowerCase();
   const balances = await getAccountBalances();
-  const debt = balances.find((a) => a.name === name && (a.kind === "owe" || a.kind === "owed"));
+  const mine = balances.filter((a) => (a.kind === "owe" || a.kind === "owed") && a.name.replace(/^(utang|piutang)\s+/i, "").toLowerCase() === person);
+  const owedAcc = mine.find((a) => a.kind === "owed");
+  const oweAcc = mine.find((a) => a.kind === "owe");
+  if (!owedAcc && !oweAcc) return { message: "Utang tidak ditemukan" };
+  const name = (owedAcc ?? oweAcc)!.name.replace(/^(utang|piutang)\s+/i, "");
+  const owedAmount = Math.max(0, owedAcc?.balance ?? 0);
+  const oweAmount = Math.max(0, -(oweAcc?.balance ?? 0));
+  const offset = Math.min(owedAmount, oweAmount);
+  const net = owedAmount - oweAmount;
+  const remaining = Math.abs(net);
+  const owe = net < 0;
+  const debt = owe ? oweAcc : owedAcc;
   const cash = balances.find((a) => a.name === str(form, "account") && a.kind === "cash");
-  if (!debt || !cash) return { message: "Pilih rekening yang dipakai" };
-  const remaining = Math.abs(debt.balance ?? 0);
-  if (!remaining) return { message: "Sudah lunas" };
   const paid = rupiah(str(form, "amount"));
-  if (!paid) return { message: "Isi nominal yang dibayar" };
-  const owe = debt.kind === "owe";
-  const person = name.replace(/^(utang|piutang)\s+/i, "");
+  if (!offset && !remaining) return { message: "Sudah lunas" };
+  if (remaining && !paid) return { message: "Isi nominal yang dibayar" };
+  if (remaining && !cash) return { message: "Pilih rekening yang dipakai" };
   const settled = Math.min(paid, remaining);
   const extra = paid - settled;
   const now = new Date();
-  // Only the open balance moves through the debt account; anything paid beyond it is real spending or income
+  const base = { merchant: null, needs_review: false, source: "manual", occurred_at: now };
   await sql.begin(async (t) => {
-    await t`insert into transactions ${t({
-      type: "transfer", amount: settled, category: "Pindah Dana",
-      note: `${paid < remaining ? "Cicilan" : owe ? "Bayar" : "Pelunasan"} ${name.toLowerCase()}`,
-      merchant: null, account: owe ? cash.name : debt.name, to_account: owe ? debt.name : cash.name,
-      needs_review: false, source: "manual", occurred_at: now,
-    })}`;
-    if (extra) {
+    if (offset) {
       await t`insert into transactions ${t({
-        type: owe ? "expense" : "income", amount: extra, category: owe ? "Lainnya" : "Pemasukan Lain",
-        note: owe ? `Lebih bayar ke ${person}` : `Lebih bayar dari ${person}`,
-        merchant: null, account: cash.name, to_account: null,
-        needs_review: false, source: "manual", occurred_at: now,
+        ...base, type: "transfer", amount: offset, category: "Pindah Dana", note: `Saling potong utang ${name}`,
+        account: owedAcc!.name, to_account: oweAcc!.name,
+      })}`;
+    }
+    if (settled && cash && debt) {
+      await t`insert into transactions ${t({
+        ...base, type: "transfer", amount: settled, category: "Pindah Dana",
+        note: `${settled < remaining ? "Cicilan" : owe ? "Bayar" : "Pelunasan"} ${debt.name.toLowerCase()}`,
+        account: owe ? cash.name : debt.name, to_account: owe ? debt.name : cash.name,
+      })}`;
+    }
+    // Anything paid beyond the open balance is real spending or income
+    if (extra && cash) {
+      await t`insert into transactions ${t({
+        ...base, type: owe ? "expense" : "income", amount: extra, category: owe ? "Lainnya" : "Pemasukan Lain",
+        note: owe ? `Lebih bayar ke ${name}` : `Lebih bayar dari ${name}`, account: cash.name, to_account: null,
       })}`;
     }
   });
   revalidatePath("/", "layout");
-  if (paid < remaining) return { ok: true, message: `Dicicil, sisa Rp${(remaining - paid).toLocaleString("id-ID")}` };
-  return { ok: true, message: extra ? `Lunas, lebih Rp${extra.toLocaleString("id-ID")} dicatat` : "Lunas" };
+  const netted = offset ? `Saling potong Rp${offset.toLocaleString("id-ID")}. ` : "";
+  if (!remaining) return { ok: true, message: `${netted}Impas` };
+  if (settled < remaining) return { ok: true, message: `${netted}Dicicil, sisa Rp${(remaining - settled).toLocaleString("id-ID")}` };
+  return { ok: true, message: `${netted}${extra ? `Lunas, lebih Rp${extra.toLocaleString("id-ID")} dicatat` : "Lunas"}` };
 }
 
 // Records the gap between the real and app balance of each account,

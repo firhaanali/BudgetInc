@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "./db";
+import { getFriendDebts } from "./debts";
 import { getDashboard, getNeedsReview, getSettings } from "./data";
 import { getRecurring, occurrences } from "./schedule";
 import { getBudgetStatus } from "./budgets";
@@ -114,32 +115,16 @@ export async function sendEveningReminder(now = new Date()) {
   });
 }
 
-// Open debts with friends and the date each one was last opened
-async function getOpenDebts() {
-  const rows = await sql<{ name: string; kind: "owe" | "owed"; amount: number; account: string; to_account: string | null; occurred_at: Date }[]>`
-    select a.name, a.kind, t.amount, t.account, t.to_account, t.occurred_at
-    from accounts a join transactions t on t.account = a.name or t.to_account = a.name
-    where a.kind in ('owe', 'owed')
-    order by t.occurred_at, t.id`;
-  const open = new Map<string, { kind: "owe" | "owed"; balance: number; since: Date }>();
-  for (const r of rows) {
-    const d = open.get(r.name) ?? { kind: r.kind, balance: 0, since: r.occurred_at };
-    if (d.balance === 0) d.since = r.occurred_at;
-    d.balance += r.to_account === r.name ? Number(r.amount) : -Number(r.amount);
-    open.set(r.name, d);
-  }
-  return [...open.entries()]
-    .filter(([, d]) => d.balance !== 0)
-    .map(([name, d]) => ({ name: name.replace(/^(piutang|utang)\s+/i, ""), kind: d.kind, amount: Math.abs(d.balance), since: d.since }));
-}
-
 async function remindOpenDebts(now: Date) {
-  const debts = await getOpenDebts();
+  const debts = (await getFriendDebts()).filter((d) => d.net !== 0);
   if (!debts.length) return;
-  const line = (k: "owe" | "owed") =>
-    debts.filter((d) => d.kind === k).map((d) => `${d.name} ${formatRp(d.amount)} (sejak ${formatDate(d.since)})`).join(", ");
-  const owed = line("owed");
-  const owe = line("owe");
+  const line = (owing: boolean) =>
+    debts
+      .filter((d) => d.net < 0 === owing)
+      .map((d) => `${d.person} ${formatRp(Math.abs(d.net))} (sejak ${formatDate(d.entries[0]?.at ?? now)})`)
+      .join(", ");
+  const owed = line(false);
+  const owe = line(true);
   await notifyOnce(`debts:${wibDateKey(now)}`, {
     title: owed ? "Teman yang belum bayar" : "Utang yang belum dibayar",
     body: [owed && `Belum bayar: ${owed}`, owe && `Utang Anda: ${owe}`].filter(Boolean).join(". "),

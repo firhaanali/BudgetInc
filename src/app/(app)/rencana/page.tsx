@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requirePageSession } from "@/lib/session";
 import { getWishlist, type Verdict } from "@/lib/wishlist";
 import { getInvestment } from "@/lib/investment";
+import { getFriendDebts } from "@/lib/debts";
 import { InvestmentForm } from "@/components/investment-form";
 import { formatDate, formatMonth, formatPercent, formatRp } from "@/lib/format";
 import { Money, PageLoading, PageTitle, Section } from "@/components/ui";
@@ -24,7 +25,7 @@ export default function RencanaPage() {
 
 async function Content() {
   await requirePageSession();
-  const [w, inv] = await Promise.all([getWishlist(), getInvestment()]);
+  const [w, inv, debts] = await Promise.all([getWishlist(), getInvestment(), getFriendDebts()]);
 
   return (
     <div className="space-y-6">
@@ -100,7 +101,7 @@ async function Content() {
       </Section>
 
       <Section title="Utang & piutang">
-        <Debts debts={w.debts} cash={w.cashAccounts} />
+        <Debts debts={debts} cash={w.cashAccounts} />
       </Section>
 
       <Section title="Wishlist">
