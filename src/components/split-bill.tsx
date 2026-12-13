@@ -28,7 +28,8 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
 
   const addPerson = (raw: string) => {
     const name = raw.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().replace(/\s+/g, " ").slice(0, 16);
-    if (!name || name.toLowerCase() === "saya") return;
+    // Words for the user themselves would mix up whose share is whose
+    if (!name || ["saya", "aku", "me"].includes(name.toLowerCase())) return;
     const existing = people.find((p) => p.toLowerCase() === name.toLowerCase());
     if (!existing) setPeople([...people, name]);
     setActive(existing ?? name);
@@ -48,17 +49,22 @@ export function SplitBill({ draft, onDone }: { draft: ReceiptDraft; onDone: (sta
     if (unassigned) return setError("Masih ada item yang belum dipilih siapa pemesannya");
     setError("");
     start(async () => {
-      const r = await saveSplit({
-        key: draft.key,
-        merchant: String(form.get("merchant") ?? ""),
-        note: String(form.get("note") ?? ""),
-        category: String(form.get("category") ?? ""),
-        occurred_at: draft.occurred_at,
-        payer,
-        account: String(form.get("account") ?? ""),
-        lines,
-        ...extras,
-      });
+      let r: Awaited<ReturnType<typeof saveSplit>>;
+      try {
+        r = await saveSplit({
+          key: draft.key,
+          merchant: String(form.get("merchant") ?? ""),
+          note: String(form.get("note") ?? ""),
+          category: String(form.get("category") ?? ""),
+          occurred_at: draft.occurred_at,
+          payer,
+          account: String(form.get("account") ?? ""),
+          lines,
+          ...extras,
+        });
+      } catch {
+        return setError("Gagal menyimpan. Cek sinyal lalu coba lagi");
+      }
       if (!r?.ok) return setError(r?.message ?? "Gagal menyimpan, coba lagi");
       // Friends see what it was, like "Ngopi", and the full place stays in the user's own record
       const title = String(form.get("note") ?? "").trim() || String(form.get("merchant") ?? "").trim();

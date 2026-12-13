@@ -16,7 +16,12 @@ export function WhatsAppSend({ person, phone: saved, text }: { person: string; p
 
   const save = () =>
     start(async () => {
-      const r = await saveFriendPhone(person, input);
+      let r: Awaited<ReturnType<typeof saveFriendPhone>>;
+      try {
+        r = await saveFriendPhone(person, input);
+      } catch {
+        return setError("Gagal menyimpan. Cek sinyal lalu coba lagi");
+      }
       if (!r.ok || !r.phone) return setError(r.message ?? "Gagal menyimpan");
       setError("");
       setPhone(r.phone);

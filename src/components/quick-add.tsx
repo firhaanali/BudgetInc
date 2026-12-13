@@ -205,6 +205,7 @@ export function QuickAdd() {
     </form>
     {draft && (
       <SplitBill
+        key={draft.key}
         draft={draft}
         onDone={(result) => {
           setDraft(null);

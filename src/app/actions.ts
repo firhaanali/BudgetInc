@@ -570,7 +570,8 @@ export async function saveSplit(input: SplitInput): Promise<SplitResult> {
   const payer = name(input.payer);
   const mine = shares.get(ME) ?? 0;
   const friends = [...shares].filter(([p, v]) => p !== ME && v > 0);
-  const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.occurred_at) ? fromWibInput(input.occurred_at) : new Date();
+  const parsedAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.occurred_at) ? fromWibInput(input.occurred_at) : null;
+  const at = parsedAt && !isNaN(parsedAt.getTime()) ? parsedAt : new Date();
   const merchant = String(input.merchant ?? "").trim().slice(0, 80) || null;
   const note = String(input.note ?? "").trim().slice(0, 80) || null;
   const category = normalizeCategory("expense", input.category);
