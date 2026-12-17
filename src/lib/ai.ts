@@ -39,11 +39,17 @@ Return ONLY JSON: {"transactions":[{"type","amount","category","merchant","note"
   If no account is stated in a short note, null.
 - to_account: for transfer only, the user's account receiving the money, same naming rules; else null.
   In a bank email, a transfer counts as "transfer" only for an e-wallet top up or when the recipient name equals the sender name.
-- Friends paying for each other (Indonesian "dibayarin X", "ditalangin X", "pinjam ke X", "utang ke X"):
+- The user's own explicit instruction about how to record it ("catat sebagai pengeluaran", "anggap pengeluaran",
+  "jangan dicatat utang", "catat sebagai pemasukan") always wins over every rule below.
+- Friends paying for each other (Indonesian "dibayarin X", "ditalangin X", "utang ke X"):
   someone else paid for the user -> "expense" for what it was, account "Utang <Name>".
-  the user paid for or lent to someone ("bayarin X", "talangin X", "minjemin X") -> "transfer" from the user's account to "Piutang <Name>".
+  the user borrowed cash from a friend ("pinjam ke X", "minjem uang X", "dipinjemin X") -> "transfer" from "Utang <Name>" to the user's account.
+  the user paid for or lent to someone ("bayarin X", "talangin X", "minjemin X", "X pinjam uang", "dipinjam X") -> "transfer" from the user's account to "Piutang <Name>", note like "Dipinjam <Name>".
+  Money the user gave away or does not expect back ("kasih", "ngasih", "ikhlasin", "tidak usah balikin", "kemungkinan tidak kembali")
+  -> "expense" from the user's account, category "Lainnya", note like "Dipinjam <Name>" or "Kasih <Name>"; no Piutang.
   the user pays a friend back ("bayar utang ke X") -> "transfer" to "Utang <Name>"; a friend pays the user back ("X bayar utang", "X balikin") -> "transfer" from "Piutang <Name>" to the user's account.
-  <Name> is the friend's first name, capitalised.
+  <Name> is the friend's first name, capitalised, without honorifics (Sis, Kak, Mas, Mbak, Bang, Bro, Pak, Bu, Om, Tante):
+  "Sis Ega" -> "Ega", "Kak Dina" -> "Dina".
 - Shared bills split with friends ("patungan", "bagi rata", "split", "bertiga", "berempat", "sama Budi dan Sari"):
   if the user paid the whole bill, return an "expense" for only the user's own share, plus one "transfer" per friend from the
   user's account to "Piutang <Name>" for that friend's share. Shares are equal unless stated; all shares add up to the total.
