@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installmentProgress, matchPayment, nextDue, occurrences, settles, type Recurring } from "./schedule";
+import { installmentProgress, matchPayment, nextDue, occurrences, salaryCovered, settles, type Recurring } from "./schedule";
 import { wibDate } from "./time";
 
 const shoes: Recurring = {
@@ -118,5 +118,25 @@ describe("matchPayment", () => {
 
   it("follows an explicit choice whatever the amount", () => {
     expect(matchPayment([rent, motor], { amount: 1_600_000, category: "Tempat Tinggal", occurred_at: paidOn }, 3)?.r.id).toBe(3);
+  });
+});
+
+describe("salaryCovered", () => {
+  const payday = wibDate(2026, 11, 23, 2);
+
+  it("counts a salary that came in five days early", () => {
+    expect(salaryCovered(payday, [wibDate(2026, 11, 18, 8)])).toBe(true);
+  });
+
+  it("counts a salary that came in a few days late", () => {
+    expect(salaryCovered(payday, [wibDate(2026, 11, 28, 9)])).toBe(true);
+  });
+
+  it("ignores the salary of the month before", () => {
+    expect(salaryCovered(payday, [wibDate(2026, 10, 24, 2)])).toBe(false);
+  });
+
+  it("is not covered without any recorded salary", () => {
+    expect(salaryCovered(payday, [])).toBe(false);
   });
 });

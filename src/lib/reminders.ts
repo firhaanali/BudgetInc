@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "./db";
 import { getFriendDebts } from "./debts";
 import { getDashboard, getNeedsReview, getSettings } from "./data";
-import { getRecurring, occurrences } from "./schedule";
+import { getRecordedSalaries, getRecurring, occurrences, salaryCovered } from "./schedule";
 import { getBudgetStatus } from "./budgets";
 import { notifyOnce } from "./push";
 import { formatDate, formatPeriod, formatRp } from "./format";
@@ -31,7 +31,7 @@ export async function sendDailyReminders(now = new Date()) {
   const d = await getDashboard(now);
   const today = wibDateKey(now);
 
-  if (wibDateKey(d.period.start) === today && d.hasSalary) {
+  if (wibDateKey(d.period.start) === today && d.hasSalary && !salaryCovered(d.period.start, await getRecordedSalaries())) {
     await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di ${(await getSettings()).salary_account}`, url: "/" });
   }
 
