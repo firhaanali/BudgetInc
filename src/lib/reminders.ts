@@ -2,15 +2,16 @@ import "server-only";
 import { sql } from "./db";
 import { getFriendDebts } from "./debts";
 import { getDashboard, getNeedsReview, getSettings } from "./data";
-import { getRecordedSalaries, getRecurring, occurrences, salaryCovered } from "./schedule";
+import { getRecordedSalaries, getRecurring, occurrences } from "./schedule";
 import { getBudgetStatus } from "./budgets";
 import { notifyOnce } from "./push";
 import { formatDate, formatPeriod, formatRp } from "./format";
 import { getInsights } from "./insights";
 import { backupDatabase } from "./backup";
-import { periodOf, wibDate, wibDateKey, wibDay, wibParts } from "./time";
+import { periodOf, salaryFor, wibDate, wibDateKey, wibDay, wibParts } from "./time";
 
 const DAY = 24 * 3600_000;
+const REPORT_LATE_DAYS = 2;
 
 // Warns at 80% and 100%, once per category per pay period
 export async function checkBudgetAlerts(now = new Date()) {
@@ -31,12 +32,14 @@ export async function sendDailyReminders(now = new Date()) {
   const d = await getDashboard(now);
   const today = wibDateKey(now);
 
-  if (wibDateKey(d.period.start) === today && d.hasSalary && !salaryCovered(d.period.start, await getRecordedSalaries())) {
+  // Only for the salary the app writes itself. A real one the user recorded needs no announcement
+  if (wibDateKey(d.period.start) === today && d.hasSalary && !salaryFor(d.period.start, await getRecordedSalaries())) {
     await notifyOnce(`pay:${today}`, { title: "Gaji masuk", body: `${formatRp(d.next.salary)} tercatat di ${(await getSettings()).salary_account}`, url: "/" });
   }
 
-  // Report for the period that just ended, sent on payday
-  if (wibDateKey(d.period.start) === today) {
+  // Report for the period that just ended. A salary recorded after the morning run starts the period that same day,
+  // so the next runs still send it
+  if (wibDay(now) - wibDay(d.period.start) <= REPORT_LATE_DAYS) {
     const r = await getInsights(-1, now);
     if (r.total > 0) {
       const top = r.categories[0];

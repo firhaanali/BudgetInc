@@ -38,8 +38,34 @@ export const setPayRule = (rule: PayRule) => {
   payRule = rule;
 };
 
-// Payday at 02:00 WIB, moved to the nearest working day before or after a day off
+// A salary recorded this many days from the planned payday is that payday's salary, early or late
+const SALARY_WINDOW_DAYS = 14;
+
+// Days the real salary came in, set from the database by calendar.ts like the pay rule
+let salaryDays: Date[] = [];
+export const setSalaryDays = (days: Date[]) => {
+  salaryDays = days;
+};
+
+// The recorded salary closest to a planned payday, or null when none came in near it
+export function salaryFor(planned: Date, recorded: Date[]): Date | null {
+  let best: Date | null = null;
+  for (const at of recorded) {
+    const gap = Math.abs(wibDay(at) - wibDay(planned));
+    if (gap <= SALARY_WINDOW_DAYS && (!best || gap < Math.abs(wibDay(best) - wibDay(planned)))) best = at;
+  }
+  return best;
+}
+
+// A period starts on the day the real salary came in, or on the planned payday until it does
 export function payday(year: number, month: number): Date {
+  const planned = plannedPayday(year, month);
+  const real = salaryFor(planned, salaryDays);
+  return real ? startOfWibDay(real) : planned;
+}
+
+// Payday at 02:00 WIB, moved to the nearest working day before or after a day off
+export function plannedPayday(year: number, month: number): Date {
   const first = new Date(Date.UTC(year, month, 1));
   const y = first.getUTCFullYear();
   const m = first.getUTCMonth();

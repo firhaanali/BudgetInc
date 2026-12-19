@@ -1,6 +1,6 @@
 import "server-only";
 import { getDashboard } from "./data";
-import { getRecordedSalaries, getRecurring, salaryCovered, unpaid } from "./schedule";
+import { getRecurring, unpaid } from "./schedule";
 import { creditTerms, dueDateFor } from "./credit";
 import { paydaysAfter, simulate, type MoneyEvent } from "./runway";
 import { wibDay } from "./time";
@@ -9,7 +9,7 @@ const HORIZON_DAYS = 180;
 
 // How long current money lasts, with the coming salary and without any income
 export async function getRunway(now = new Date()) {
-  const [d, recs, recorded] = await Promise.all([getDashboard(now), getRecurring(true), getRecordedSalaries()]);
+  const [d, recs] = await Promise.all([getDashboard(now), getRecurring(true)]);
   const cash = d.accounts.filter((a) => a.kind === "cash" && a.balance !== null);
   if (cash.length === 0) return null;
   const money = cash.reduce((s, a) => s + a.balance!, 0);
@@ -26,16 +26,14 @@ export async function getRunway(now = new Date()) {
   }
   for (const b of d.bills) debits.push({ at: b.due, amount: -b.amount });
 
-  // A salary that already came in early is part of the money now
-  const paydays = paydaysAfter(now, HORIZON_DAYS).filter((at) => !salaryCovered(at, recorded));
+  const paydays = paydaysAfter(now, HORIZON_DAYS);
   const salary = d.hasSalary ? paydays.map((at) => ({ at, amount: d.next.salary })) : [];
-  const payday = paydays[0] ?? d.period.end;
-  const base = { now, money, dailyPace: d.dailyPace, payday, horizonDays: HORIZON_DAYS };
+  const base = { now, money, dailyPace: d.dailyPace, payday: d.period.end, horizonDays: HORIZON_DAYS };
 
   const withSalary = simulate({ ...base, events: [...debits, ...salary] });
 
   // The daily spending that would leave exactly zero on the day before payday
-  const paydayDay = wibDay(payday);
+  const paydayDay = wibDay(d.period.end);
   const spendDays = Math.max(1, paydayDay - wibDay(now) - 1);
   const dueBeforePayday = debits.filter((e) => wibDay(e.at) < paydayDay).reduce((s, e) => s + e.amount, 0);
   const safeDaily = Math.max(0, Math.floor((money + dueBeforePayday) / spendDays / 1000) * 1000);
@@ -43,13 +41,13 @@ export async function getRunway(now = new Date()) {
   return {
     money,
     dailyPace: d.dailyPace,
-    payday,
+    payday: d.period.end,
     safeDaily,
-    reachesPayday: !withSalary.emptyOn || withSalary.emptyOn >= payday,
+    reachesPayday: !withSalary.emptyOn || withSalary.emptyOn >= d.period.end,
     leftAtPayday: withSalary.leftAtPayday,
     emptyWithSalary: withSalary.emptyOn,
     emptyWithoutIncome: noIncome.emptyOn,
     daysWithoutIncome: noIncome.emptyOn ? wibDay(noIncome.emptyOn) - wibDay(now) : null,
-    daysShortOfPayday: withSalary.emptyOn && withSalary.emptyOn < payday ? wibDay(payday) - wibDay(withSalary.emptyOn) : 0,
+    daysShortOfPayday: withSalary.emptyOn && withSalary.emptyOn < d.period.end ? wibDay(d.period.end) - wibDay(withSalary.emptyOn) : 0,
   };
 }

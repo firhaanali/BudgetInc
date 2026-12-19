@@ -4,7 +4,7 @@ import { INVESTMENT } from "./categories";
 import { getAccountBalances } from "./accounts";
 import { creditDueItems, creditTerms, getBills, type DueItem } from "./credit";
 import { getRecurring, installmentProgress, nextDue, occurrences, syncScheduled, unpaid, type Recurring } from "./schedule";
-import { periodOf, shiftPeriod, type Period, periodDays } from "./time";
+import { periodOf, shiftPeriod, startOfWibDay, type Period, periodDays, wibDate, wibDay, wibParts } from "./time";
 import { getSettings } from "./settings";
 
 export type Tx = {
@@ -123,6 +123,21 @@ const isEveryday = (t: Tx) =>
   !ONE_OFF_CATEGORIES.has(t.category) &&
   t.amount < ONE_OFF_MIN_AMOUNT;
 
+// Days of everyday spending behind the daily pace, so a period that just started does not swing it
+const PACE_DAYS = 28;
+
+// Everyday spending per day over the last four weeks, or since the first entry when tracking is newer
+async function everydayPace(now: Date): Promise<number> {
+  const [{ first }] = await sql<{ first: Date | null }[]>`
+    select min(occurred_at) as first from transactions where source in ('manual', 'ai', 'email')`;
+  const { year, month, day } = wibParts(now);
+  let start = wibDate(year, month, day - (PACE_DAYS - 1));
+  if (first && first > start) start = startOfWibDay(first);
+  const txs = await getTransactions({ start, end: now });
+  const days = wibDay(now) - wibDay(start) + 1;
+  return txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0) / days;
+}
+
 export async function getDashboard(now = new Date()) {
   await syncScheduled(now);
   const period = periodOf(now);
@@ -140,8 +155,7 @@ export async function getDashboard(now = new Date()) {
   const t = totals(txs);
 
   const { total: totalDays, elapsed: elapsedDays, remaining: remainingDays } = periodDays(period, now);
-  const everyday = txs.filter(isEveryday).reduce((s, x) => s + x.amount, 0);
-  const dailyPace = everyday / elapsedDays;
+  const dailyPace = await everydayPace(now);
   const dueNow = dueItems(recs, [bills, creditRecs, now, now, period.end]);
   const fixedRemaining = sum(dueNow);
   const balance = t.income - t.expense - t.invested;

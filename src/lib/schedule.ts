@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { getSettings } from "./settings";
-import { daysInMonth, monthKey, payday, startOfWibDay, wibDate, wibDay, wibParts } from "./time";
+import { daysInMonth, monthKey, plannedPayday, salaryFor, startOfWibDay, wibDate, wibParts } from "./time";
 
 export type Recurring = {
   id: number;
@@ -121,13 +121,6 @@ export async function linkPayment(txId: number, choice?: number | null) {
   await sql`update transactions set recurring_id = ${match.r.id}, recurring_month = ${monthKey(year, month) + "-01"} where id = ${txId}`;
 }
 
-// Salary the user recorded within this many days of a payday is that payday's salary, arriving early or late
-const SALARY_WINDOW_DAYS = 14;
-
-export function salaryCovered(pay: Date, recorded: Date[]) {
-  return recorded.some((at) => Math.abs(wibDay(at) - wibDay(pay)) <= SALARY_WINDOW_DAYS);
-}
-
 // Salary entered by the user or read from the bank, not written by the scheduler
 export async function getRecordedSalaries(): Promise<Date[]> {
   const rows = await sql<{ occurred_at: Date }[]>`
@@ -146,12 +139,12 @@ export async function syncScheduled(now = new Date()) {
     // Walk the month each payday belongs to. A moved payday can land in the month before, so start one early
     const since = wibParts(settings.salary_since);
     for (let month = since.month - 1; ; month++) {
-      const pay = payday(since.year, month);
+      const pay = plannedPayday(since.year, month);
       if (pay > now) break;
       if (pay < settings.salary_since) continue;
       const key = `salary:${monthKey(since.year, month)}`;
       // The real salary was recorded, so drop the estimate, also one written before the real one came in
-      if (salaryCovered(pay, recorded)) {
+      if (salaryFor(pay, recorded)) {
         await sql`delete from transactions where dedupe_key = ${key} and source = 'salary'`;
         continue;
       }

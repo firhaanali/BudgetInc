@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_PAY_RULE, payday, periodDays, periodOf, setPayRule, shiftPeriod, wibDate } from "./time";
+import { DEFAULT_PAY_RULE, payday, periodDays, periodOf, plannedPayday, salaryFor, setPayRule, setSalaryDays, shiftPeriod, wibDate } from "./time";
 
 const wib = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
 
@@ -38,6 +38,43 @@ describe("periodOf", () => {
     expect(p.end).toEqual(payday(2026, 11));
     expect(shiftPeriod(p, 1).start).toEqual(p.end);
     expect(shiftPeriod(p, -1).end).toEqual(p.start);
+  });
+});
+
+describe("salary that came in on another day", () => {
+  afterEach(() => setSalaryDays([]));
+  const early = wibDate(2026, 11, 18, 8, 18);
+
+  it("starts the period on the day an early salary came in", () => {
+    setSalaryDays([early]);
+    expect(wib(payday(2026, 11))).toBe("2026-12-18 00:00");
+    const p = periodOf(wibDate(2026, 11, 19, 12));
+    expect(wib(p.start)).toBe("2026-12-18 00:00");
+    expect(wib(p.end)).toBe("2027-01-25 02:00");
+    expect(wib(periodOf(wibDate(2026, 11, 17, 12)).end)).toBe("2026-12-18 00:00");
+  });
+
+  it("starts the period on the day a late salary came in", () => {
+    setSalaryDays([wibDate(2026, 11, 28, 9)]);
+    expect(wib(periodOf(wibDate(2026, 11, 26, 12)).end)).toBe("2026-12-28 00:00");
+  });
+
+  it("keeps the planned payday for other months", () => {
+    setSalaryDays([early]);
+    expect(payday(2026, 10)).toEqual(plannedPayday(2026, 10));
+    expect(payday(2027, 0)).toEqual(plannedPayday(2027, 0));
+  });
+
+  it("matches a salary only within two weeks of the planned payday", () => {
+    const planned = plannedPayday(2026, 11);
+    expect(salaryFor(planned, [early])).toEqual(early);
+    expect(salaryFor(planned, [wibDate(2026, 10, 24, 2)])).toBeNull();
+    expect(salaryFor(planned, [])).toBeNull();
+  });
+
+  it("picks the recorded salary closest to the planned payday", () => {
+    const closer = wibDate(2026, 11, 22, 9);
+    expect(salaryFor(plannedPayday(2026, 11), [early, closer])).toEqual(closer);
   });
 });
 
