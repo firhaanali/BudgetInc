@@ -91,19 +91,31 @@ const LOOSE_CATEGORIES = new Set(["Cicilan", "Tagihan", "Transfer Keluar", "Lain
 
 type Payment = { amount: number; category: string; occurred_at: Date };
 
-// The recurring item and due date a payment settles. Without a choice only bills paid by hand with the exact amount match,
-// in the same category or a loose one, preferring the same category
+// Paying through an app or another bank can add an admin fee on top of the bill
+const MAX_ADMIN_FEE = 5_000;
+
+// The recurring item and due date a payment settles. Without a choice only bills paid by hand match: the exact amount,
+// or up to an admin fee more, in the same category or a loose one. The same category wins, then the closest amount
 export function matchPayment(recs: Recurring[], tx: Payment, choice?: number) {
   const candidates = recs.filter((r) =>
     choice === undefined
-      ? !r.autopay && r.amount === tx.amount && (r.category === tx.category || LOOSE_CATEGORIES.has(tx.category))
+      ? !r.autopay &&
+        tx.amount >= r.amount &&
+        tx.amount - r.amount <= MAX_ADMIN_FEE &&
+        (r.category === tx.category || LOOSE_CATEGORIES.has(tx.category))
       : r.id === choice,
   );
   return (
     candidates
       .map((r) => ({ r, due: settles(r, tx.occurred_at) }))
       .filter((m): m is { r: Recurring; due: Date } => m.due !== null)
-      .sort((a, b) => Number(b.r.category === tx.category) - Number(a.r.category === tx.category) || a.due.getTime() - b.due.getTime())[0] ?? null
+      .sort(
+        (a, b) =>
+          Number(b.r.category === tx.category) - Number(a.r.category === tx.category) ||
+          // The payment is never below the bill, so the largest bill is the closest
+          b.r.amount - a.r.amount ||
+          a.due.getTime() - b.due.getTime(),
+      )[0] ?? null
   );
 }
 

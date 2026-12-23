@@ -108,8 +108,21 @@ describe("matchPayment", () => {
     expect(matchPayment([motor], { amount: 1_324_500, category: "Belanja", occurred_at: paidOn })).toBeNull();
   });
 
-  it("ignores an amount that is not exact", () => {
+  it("ignores a payment below the bill", () => {
     expect(matchPayment([motor], { amount: 1_324_000, category: "Cicilan", occurred_at: paidOn })).toBeNull();
+  });
+
+  it("matches a payment with an admin fee on top", () => {
+    expect(matchPayment([motor], { amount: 1_325_500, category: "Cicilan", occurred_at: paidOn })?.r.id).toBe(1);
+  });
+
+  it("ignores a payment more than an admin fee above the bill", () => {
+    expect(matchPayment([motor], { amount: 1_330_000, category: "Cicilan", occurred_at: paidOn })).toBeNull();
+  });
+
+  it("prefers the bill closest to the amount paid", () => {
+    const fee = { ...motor, id: 9, amount: 1_322_000 };
+    expect(matchPayment([fee, motor], { amount: 1_325_500, category: "Cicilan", occurred_at: paidOn })?.r.id).toBe(1);
   });
 
   it("leaves automatic charges to the scheduler", () => {

@@ -72,7 +72,8 @@ export async function getBills(accounts: AccountBalance[]): Promise<Bill[]> {
   return bills;
 }
 
-export type DueItem = { name: string; due: Date; amount: number };
+// account is where a recurring debit is paid from. Credit bills have none, they are paid by hand from the salary account
+export type DueItem = { name: string; due: Date; amount: number; account?: string };
 
 // Cash needed between from and to for open bills and recurring charges billed in that window
 export function creditDueItems(bills: Bill[], creditRecs: { r: Recurring; terms: CreditTerms }[], now: Date, from: Date, to: Date) {

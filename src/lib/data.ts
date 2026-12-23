@@ -87,7 +87,7 @@ export function totals(txs: Tx[]) {
 function dueItems(recs: Recurring[], credit: Parameters<typeof creditDueItems>): DueItem[] {
   const [, , now, from, to] = credit;
   const items = recs.flatMap((r) =>
-    (from <= now ? unpaid(r, to) : occurrences(r, from, to)).map((due) => ({ name: r.name, due: due < now ? now : due, amount: r.amount })),
+    (from <= now ? unpaid(r, to) : occurrences(r, from, to)).map((due) => ({ name: r.name, due: due < now ? now : due, amount: r.amount, account: r.account })),
   );
   return [...items, ...creditDueItems(...credit)].sort((a, b) => a.due.getTime() - b.due.getTime());
 }

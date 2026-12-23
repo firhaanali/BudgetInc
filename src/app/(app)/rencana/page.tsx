@@ -96,6 +96,27 @@ async function Content() {
         </div>
       </details>
 
+      {w.payroll && w.payroll.bills.length > 0 && (
+        <Section title={`${w.payroll.name} sampai gajian`}>
+          <div className="card text-sm">
+            <Calc
+              rows={[
+                [`Saldo ${w.payroll.name} sekarang`, w.payroll.balance],
+                ...w.payroll.bills.map((b): Row => [
+                  `${b.name} · ${formatDate(b.due)}`,
+                  -b.amount,
+                  `Sisakan minimal ${formatRp(b.keep)} sampai ${formatDate(b.due)}`,
+                ]),
+              ]}
+              total={[`Bisa dipakai dari ${w.payroll.name}`, w.payroll.free]}
+            />
+            {w.payroll.free < 0 && (
+              <p className="mt-2 text-xs text-muted">Minus artinya tagihan belum tertutup. Pindahkan uang ke {w.payroll.name} sebelum jatuh tempo</p>
+            )}
+          </div>
+        </Section>
+      )}
+
       <Section title="Investasi">
         <Investment inv={inv} />
       </Section>

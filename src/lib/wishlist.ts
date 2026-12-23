@@ -1,7 +1,9 @@
 import "server-only";
 import { sql } from "./db";
 import { getDashboard } from "./data";
+import { getSettings } from "./settings";
 import { shiftPeriod, type Period } from "./time";
+import type { DueItem } from "./credit";
 
 export type WishItem = { id: number; name: string; price: number; need: boolean };
 
@@ -15,9 +17,10 @@ const BIG_WANT_RATE = 0.3;
 
 // Items are funded in order, needs first then cheapest, so two items that each fit alone are not both marked affordable
 export async function getWishlist(now = new Date()) {
-  const [d, items] = await Promise.all([
+  const [d, items, settings] = await Promise.all([
     getDashboard(now),
     sql<WishItem[]>`select id, name, price, need from wishlist where bought_at is null order by need desc, price, id`,
+    getSettings(),
   ]);
 
   // Credit debt is not subtracted here because its bills are already in fixedRemaining
@@ -29,6 +32,7 @@ export async function getWishlist(now = new Date()) {
   const spendable = projectedEnd - cushion;
   const surplus = d.hasSalary ? d.next.savings : 0;
 
+  const payroll = salaryAccountPlan(known, d.dueNow, settings.salary_account);
   const verdicts = allocate(items, spendable, surplus, d.period);
   const list = items.map((item, i) => {
     const verdict = verdicts[i];
@@ -61,6 +65,7 @@ export async function getWishlist(now = new Date()) {
       variableFromHistory: d.next.fromHistory,
     },
     money,
+    payroll,
     accounts: known.map((a) => ({ name: a.name, balance: a.balance! })),
     cashAccounts: d.accounts.filter((a) => a.kind === "cash").map((a) => a.name),
     bills: d.bills,
@@ -81,4 +86,24 @@ export function allocate(items: { price: number }[], spendable: number, surplus:
     }
     return { kind: "no" };
   });
+}
+
+// Bills before payday are paid from the salary account, so it has to keep them until each due date.
+// keep is what must stay in the account up to that bill, free is what can be spent from it now
+export function salaryAccountPlan(accounts: { name: string; balance: number | null }[], due: DueItem[], salaryAccount: string) {
+  const acc = accounts.find((a) => a.name === salaryAccount);
+  if (!acc || acc.balance === null) return null;
+  const bills = due.filter((b) => !b.account || b.account === salaryAccount);
+  const total = bills.reduce((s, b) => s + b.amount, 0);
+  let left = total;
+  return {
+    name: acc.name,
+    balance: acc.balance,
+    bills: bills.map((b) => {
+      const keep = left;
+      left -= b.amount;
+      return { ...b, keep };
+    }),
+    free: acc.balance - total,
+  };
 }
